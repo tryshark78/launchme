@@ -50,6 +50,7 @@ void Launcher::setDesktopMode(bool desktop) {
     for (int i = 0; i < 8 && screen_ != ScreenMode::shelves; ++i) back();
     if (desktop_mode_) { desktopSaveState(); rememberDesktopWindow(); }
     desktop_mode_ = desktop;
+    if (settings_.engine_enabled || !engine_media_.empty()) applyWallpaper();
     applyAccentColors(); // Each mode has its own accent and button colours.
     audio_.setDesktop(desktop);
     applyWindowMode();
@@ -139,7 +140,7 @@ RECT Launcher::desktopWindowRect() const {
 }
 
 void Launcher::rememberDesktopWindow() {
-    if (!desktop_mode_ || !hwnd_ || !IsWindowVisible(hwnd_) || IsIconic(hwnd_)) return;
+    if (launchAnimationActive() || !desktop_mode_ || !hwnd_ || !IsWindowVisible(hwnd_) || IsIconic(hwnd_)) return;
     const bool zoomed = IsZoomed(hwnd_) != FALSE;
     auto rect = settings_.desktop_window;
     if (!zoomed) {

@@ -53,6 +53,7 @@ struct DiscordBackend {
 struct GameOverlayBackend {
     GameOverlayBackend();
     std::function<bool(const GameWindow&)> valid;
+    std::function<bool(HWND)> request_close;
     std::function<HWND()> foreground;
     std::function<bool(OverlayWindow&, const RECT&)> show;
     std::function<void(HWND)> focus;

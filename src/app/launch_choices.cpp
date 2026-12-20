@@ -133,6 +133,8 @@ void Launcher::customEditorFlags(custom_game_ui::State& ui, const Game& game) {
     if (aurelia_active_ && aurelia_authenticated_ && aurelia::validGame(game) && !game.steam_client_only && (choices.aurelia_shown || choices.aurelia))
         ui.options.push_back({Kind::aurelia_log, tr(L"Zapisuj log Aurelii"), {}, (bits & launch_flag::aurelia_log) != 0});
 #ifdef _WIN32
+    ui.options.push_back({Kind::start_steam, tr(L"Uruchom Steam przed grą"), {}, (bits & launch_flag::start_steam) != 0});
+    ui.options.push_back({Kind::start_xbox, tr(L"Uruchom Xbox przed grą"), {}, (bits & launch_flag::start_xbox) != 0});
     ui.options.push_back({Kind::hdr, tr(L"HDR na czas gry"), {}, (bits & launch_flag::hdr) != 0});
 #endif
     launchChoicesShow(ui);
@@ -425,7 +427,13 @@ unsigned Launcher::customEditorFlagBits() const {
                                            launchFlags(launch_choices_.game) & launch_flag::aurelia_log;
     const unsigned nfc_suspend = ui.nfc_offered ? (ui.nfc_suspend ? launch_flag::nfc_suspend : 0u) :
                                                   launchFlags(launch_choices_.game) & launch_flag::nfc_suspend;
-    return (ui.switchOn(Kind::log) ? launch_flag::log : 0u) | (ui.switchOn(Kind::hdr) ? launch_flag::hdr : 0u) | aurelia_log | nfc_suspend;
+#ifdef _WIN32
+    const unsigned clients = (ui.switchOn(Kind::start_steam) ? launch_flag::start_steam : 0u) |
+                             (ui.switchOn(Kind::start_xbox) ? launch_flag::start_xbox : 0u);
+#else
+    const unsigned clients = launchFlags(launch_choices_.game) & launch_flag::clients;
+#endif
+    return clients | (ui.switchOn(Kind::log) ? launch_flag::log : 0u) | (ui.switchOn(Kind::hdr) ? launch_flag::hdr : 0u) | aurelia_log | nfc_suspend;
 }
 
 // Zapisz: the switches, the scripts and the choices that changed.

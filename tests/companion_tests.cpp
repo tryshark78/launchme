@@ -3,9 +3,12 @@
 // rig, all without a network or this machine's environment. `--live` asks the real Gemini model
 // once with GEMINI_API_KEY (manual check, never in CTest).
 #include "companion_fixture.hpp"
+#include "../src/net/companion_chat_language.hpp"
 #include "../src/net/companion_affinity.hpp"
 #include "../src/net/companion_characters.hpp"
 #include "../src/net/companion_chats.hpp"
+#include "../src/net/companion_feed.hpp"
+#include "../src/i18n/i18n.hpp"
 #include "../src/net/companion_cognition.hpp"
 #include "../src/net/companion_costumes.hpp"
 #include "../src/net/companion_events.hpp"
@@ -108,6 +111,31 @@ int units() {
     if (library.total != 5 || library.installed != 3 || library.never_played != 2) return 120;
     if (library.recent.size() != 3 || library.recent[0].title != L"Elden Ring" || library.untouched.size() != 1 || library.backlog.size() != 1) return 121;
     if (!library.find(L"portal 2") || !library.find(L"PORTAL-2") || library.find(L"Doom")) return 122;
+    {
+        const auto previous = i18n::language();
+        i18n::setLanguage(i18n::Language::ru);
+        const auto russian = [](std::wstring_view value) {
+            return value.find_first_of(L"абвгдеёжзийклмнопрстуфхцчшщъыьэюя") != value.npos;
+        };
+        for (int i = 0; i < persona_count; ++i) {
+            const auto who = static_cast<Persona>(i);
+            const auto system = systemPrompt(who, hana_look, library, true, 0, 1, 15);
+            if (system.find(L"Язык ответа — русский") == system.npos || system.find(L"Reply in English") != system.npos) return 9860;
+            for (unsigned seed = 0; seed < 3; ++seed) {
+                for (auto k : {Kickoff::chat, Kickoff::home})
+                    if (!russian(parseText(offline(who, k, library, true, seed, 15)).text)) return 9861;
+                if (!russian(offlineAnswer(who, library, true, seed)) || !russian(photoLine(who, true, seed)) ||
+                    !russian(chats::farewellLine(who, true, seed, false)) || !russian(elevenlabs::sample(who, true).text)) return 9862;
+            }
+            if (parseText(rouletteLine(who, L"Forza Horizon 6", true, 0)).games != std::vector<std::wstring>{L"Forza Horizon 6"}) return 9863;
+        }
+        if (elevenlabs::body({}, "eleven_multilingual_v2", {}, true).find("\"language_code\":\"ru\"") == std::string::npos ||
+            chats::duration(3660, true) != L"1 ч 1 мин") return 9864;
+        if (!russian(diaryPrompt(Persona::genki, hana_look, true)) ||
+            feed::generationPrompt(Persona::genki, hana_look, true, {}).find(L"in English") != std::wstring::npos ||
+            !russian(feed::commentsPrompt({}, {}, true))) return 9865;
+        i18n::setLanguage(previous);
+    }
     const auto text = library.text(false, 1'760'100'000);
     if (text.find(L"Elden Ring [Steam] - wczoraj, 120 godz., osiągnięcia 23/42 (54%)") == std::wstring::npos ||
         text.find(L"Zainstalowane, ale nigdy nieuruchomione: Hades") == std::wstring::npos || text.find(L"Disco Elysium") == std::wstring::npos) return 123;
@@ -856,6 +884,49 @@ int providers() {
     const auto respond = [](const std::string& body) { return HttpResponse{200, {body.begin(), body.end()}}; };
     struct Seen { std::wstring url, headers; std::string body; };
 
+    if (resolve(Provider::deepseek, L"", L"", "", probe).ready()) return 9850;
+    variables[L"DEEPSEEK_API_KEY"] = L"sk-deepseek-test-0123456789abcdef";
+    const auto deep = resolve(Provider::deepseek, L"", L"", "", probe);
+    if (deep.model != "deepseek-flash" || deep.token_source != Source::environment) return 9851;
+    const auto pro = resolve(Provider::deepseek, L"", L"sk-test-settings-0123456789abcdef", "deepseek-v4-pro", probe);
+    if (pro.model != "deepseek-v4-pro" || pro.token_source != Source::settings) return 9852;
+    bool valid = false;
+    auto answer = ask(deep, L"sys", {{true, L"Привет"}}, [&](const std::wstring& url, const std::wstring& headers, const std::string& body) {
+        valid = url == L"https://api.deepseek.com/anthropic/v1/messages" &&
+                headers.starts_with(L"x-api-key: sk-deepseek-test-0123456789abcdef\r\n") &&
+                body.find("\"model\":\"deepseek-flash\"") != std::string::npos &&
+                body.find("\"thinking\":{\"type\":\"disabled\"}") != std::string::npos;
+        return respond(R"({"content":[{"type":"text","text":"[smile]Привет!"}],"stop_reason":"end_turn"})");
+    });
+    if (!valid || !answer.ok) return 9853;
+
+    {
+        const std::vector<Turn> history{{false, L"What are we playing?"}, {true, L"ку"}};
+        int calls = 0;
+        const auto fixed = ru::askChat(deep, L"sys", history, [&](const auto&, const auto&, const std::string& body) {
+            ++calls;
+            if (calls == 1 && body.find("Ответь только по-русски") != body.npos)
+                return respond(R"({"content":[{"type":"text","text":"[smile]«Ку» — wow, is that all? Try [[Forza Horizon 6]]!"}]})");
+            if (calls == 2 && body.find("What are we playing") == body.npos && body.find("\"tools\"") == body.npos)
+                return respond(R"({"content":[{"type":"text","text":"[smile]Привет! Попробуй [[Forza Horizon 6]]!"}]})");
+            return HttpResponse{400};
+        }, 300, &set);
+        if (calls != 2 || fixed.text != L"Привет! Попробуй Forza Horizon 6!" || fixed.mentions.size() != 1 ||
+            fixed.text.substr(fixed.mentions[0].at, fixed.mentions[0].length) != L"Forza Horizon 6" || history.back().text != L"ку") return 9866;
+        calls = 0;
+        const auto good = ru::askChat(deep, L"sys", history, [&](const auto&, const auto&, const std::string&) {
+            ++calls;
+            return respond(R"({"content":[{"type":"text","text":"[smile]Как насчёт [[Super Mario Odyssey]] или [[Mortal Kombat 1]]?"}]})");
+        }, 300);
+        if (calls != 1 || good.games.size() != 2) return 9867;
+        calls = 0;
+        const auto failed = ru::askChat(deep, L"sys", history, [&](const auto&, const auto&, const std::string&) {
+            ++calls;
+            return respond(R"({"content":[{"type":"text","text":"Привет! What are we playing today?"}]})");
+        }, 300);
+        if (calls != 2 || failed.raw.find(L"What") != failed.raw.npos) return 9868;
+    }
+
     // Gemini with Google's key: its endpoint and header; 3.8 Flash at its lowest thinking level.
     std::vector<Seen> seen;
     const std::string words = R"({"candidates":[{"content":{"role":"model","parts":[{"text":"[smile]Hej!"}]},"finishReason":"STOP"}]})";
@@ -1135,6 +1206,34 @@ std::string liveModel() {
     char value[128]{};
     const DWORD length = GetEnvironmentVariableA("LAUNCHME_LIVE_MODEL", value, sizeof(value));
     return length && length < sizeof(value) ? std::string(value, length) : std::string(companion::default_model);
+}
+
+// Opt-in smoke test, synthetic history only. No chat files or real library.
+int liveRussian() {
+    using namespace companion;
+    i18n::setLanguage(i18n::Language::ru);
+    const auto look = lookFromKey("saki");
+    const auto connection = resolve(Provider::deepseek, L"", storedToken(userConfigDirectory(), Provider::deepseek), "deepseek-flash", Probe{});
+    if (!look || !connection.ready()) return 210;
+    const auto system = systemPrompt(Persona::genki, *look, digest(fixtureGames(), 5), true, 0, 0, 14);
+    int calls = 0;
+    const Post limited = [&](const std::wstring& url, const std::wstring& headers, const std::string& body) {
+        if (calls >= 3 || url != L"https://api.deepseek.com/anthropic/v1/messages") return HttpResponse{400};
+        ++calls;
+        const auto result = post(url, headers, body);
+        std::cout << "HTTP " << result.status << "\n";
+        return result;
+    };
+    std::vector<Turn> history{{true,L"Hi!"},{false,L"Hey! How was your weekend?"}};
+    for (const auto* question : {L"ку", L"Во что поиграть?"}) {
+        history.push_back({true, question});
+        const auto reply = ru::askChat(connection, system, history, limited, 450);
+        if (!reply.ok || reply.text.starts_with(L"Не получилось ответить")) return 211;
+        std::cout << text_encoding::utf8Lenient(reply.text) << "\n";
+        if (reply.text.find_first_of(L"абвгдеёжзийклмнопрстуфхцчшщъыьэюя") == reply.text.npos) return 212;
+        history.push_back({false, reply.raw});
+    }
+    return 0;
 }
 
 int live() {
@@ -3002,6 +3101,7 @@ int closeness() {
 int main(int argc, char** argv) {
     SetConsoleOutputCP(CP_UTF8);
     // The built-in characters first; everything after uses the test's own two (companion_fixture.hpp).
+    if (argc == 2 && std::string_view(argv[1]) == "--live-ru") return liveRussian();
     int code = argc == 2 ? 0 : builtIn();
     const companion_fixture::Cast cast;
     if (argc == 2 && std::string_view(argv[1]) == "--live") code = live();

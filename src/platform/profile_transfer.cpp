@@ -1,5 +1,6 @@
 // Kopia i przenoszenie: what each part holds, the export and the staged import (profile_transfer.hpp).
 // Applying a staged import: profile_transfer_apply.cpp.
+#include "../i18n/i18n.hpp"
 #include "profile_transfer.hpp"
 #include "profile_transfer_internal.hpp"
 #include "atomic_file.hpp"
@@ -267,11 +268,11 @@ struct Cleanup {
 Result exportProfile(const ExportInput& input) {
     Result result;
     const auto fail = [&](std::wstring error) { result.ok = false; result.error = std::move(error); return result; };
-    if (input.parts.empty()) return fail(L"Nothing chosen to export.");
+    if (input.parts.empty()) return fail(tr(L"Nie wybrano danych do eksportu."));
     const bool secret = std::any_of(input.parts.begin(), input.parts.end(), needsPassword);
-    if (secret && input.password.empty()) return fail(L"A password is needed for keys, accounts, plugins and the companion.");
+    if (secret && input.password.empty()) return fail(tr(L"Klucze, konta, wtyczki i asystentka wymagają hasła."));
     std::error_code ec;
-    if (!std::filesystem::is_directory(input.folder, ec)) return fail(L"The folder does not exist: " + input.folder.wstring());
+    if (!std::filesystem::is_directory(input.folder, ec)) return fail(tr(L"Folder nie istnieje: ") + input.folder.wstring());
 
     // What goes in: plain files per part, secret ones read out of this user's protection.
     struct Plain { Part part; std::filesystem::path relative; uint64_t size; };
@@ -313,14 +314,14 @@ Result exportProfile(const ExportInput& input) {
     std::optional<std::string> settings_text, library_text;
     if (input.parts.contains(Part::settings)) {
         if (input.settings) {
-            if (!saveAppSettings(*input.settings, scratch / L"settings.ini")) return fail(L"Cannot write the settings.");
+            if (!saveAppSettings(*input.settings, scratch / L"settings.ini")) return fail(tr(L"Nie można zapisać ustawień."));
             settings_text = readFile(scratch / L"settings.ini", 16 * 1024 * 1024);
         } else settings_text = readFile(input.config / L"settings.ini", 16 * 1024 * 1024);
         if (!settings_text) settings_text = std::string{};
     }
     if (input.parts.contains(Part::library)) {
         if (input.library) {
-            if (!saveLibraryState(*input.library, scratch / L"library-state.ini")) return fail(L"Cannot write the library state.");
+            if (!saveLibraryState(*input.library, scratch / L"library-state.ini")) return fail(tr(L"Nie można zapisać stanu biblioteki."));
             library_text = readFile(scratch / L"library-state.ini", max_library_state_bytes);
         } else library_text = readFile(input.config / L"library-state.ini", max_library_state_bytes);
     }
@@ -331,7 +332,7 @@ Result exportProfile(const ExportInput& input) {
         for (auto& item : secure) std::fill(item.data.begin(), item.data.end(), '\0');
         sealed = password_crypto::seal(input.password, packed);
         std::fill(packed.begin(), packed.end(), '\0');
-        if (!sealed) return fail(L"Cannot encrypt the keys.");
+        if (!sealed) return fail(tr(L"Nie można zaszyfrować kluczy."));
     }
 
     auto manifest = json::object();
@@ -359,26 +360,26 @@ Result exportProfile(const ExportInput& input) {
         target = input.folder / (std::filesystem::path(name).stem().wstring() + L"-" + std::to_wstring(suffix) + L".zip");
     const auto partial = scratch / L"backup.zip";
     zip_archive::Writer zip;
-    if (!zip.open(partial)) return fail(L"Cannot create the file in " + input.folder.wstring());
+    if (!zip.open(partial)) return fail(tr(L"Nie można utworzyć pliku w ") + input.folder.wstring());
     uint64_t done = 0;
     const auto step = [&](uint64_t bytes) { done += bytes; if (input.progress) input.progress(done, total); };
     const auto cancelled = [&] { return input.cancel && input.cancel(); };
-    if (!zip.add("manifest.json", json::serialize(manifest))) return fail(L"Cannot write the backup.");
-    if (settings_text && !zip.add("settings/settings.ini", *settings_text)) return fail(L"Cannot write the backup.");
-    if (library_text && !zip.add("library/library-state.ini", *library_text)) return fail(L"Cannot write the backup.");
-    if (sealed && !zip.add("secure.bin", *sealed, true)) return fail(L"Cannot write the backup.");
+    if (!zip.add("manifest.json", json::serialize(manifest))) return fail(tr(L"Nie można zapisać kopii."));
+    if (settings_text && !zip.add("settings/settings.ini", *settings_text)) return fail(tr(L"Nie można zapisać kopii."));
+    if (library_text && !zip.add("library/library-state.ini", *library_text)) return fail(tr(L"Nie można zapisać kopii."));
+    if (sealed && !zip.add("secure.bin", *sealed, true)) return fail(tr(L"Nie można zapisać kopii."));
     for (const auto& item : plain) {
         if (cancelled()) { result.cancelled = true; return fail(L"Cancelled."); }
         if (item.size > file_limit) { step(item.size); continue; }
         const auto entry = std::string(slug(item.part)) + "/files/" + entryPath(item.relative);
         if (!zip_archive::safeName(entry)) { step(item.size); continue; }
         if (!zip.addFile(entry, input.config / item.relative, zip_archive::storedType(item.relative)))
-            return fail(L"Cannot pack " + item.relative.wstring());
+            return fail(tr(L"Nie można spakować ") + item.relative.wstring());
         ++result.files;
         step(item.size);
     }
-    if (!zip.finish()) return fail(L"Cannot finish the backup (disk full?).");
-    if (!atomic_file::moveNew(partial, target)) return fail(L"Cannot save " + target.wstring());
+    if (!zip.finish()) return fail(tr(L"Nie można ukończyć kopii (brak miejsca?)."));
+    if (!atomic_file::moveNew(partial, target)) return fail(tr(L"Nie można zachować ") + target.wstring());
     if (input.progress) input.progress(total, total);
     result.ok = true;
     result.path = target;
@@ -389,15 +390,15 @@ Result exportProfile(const ExportInput& input) {
 
 std::optional<Manifest> inspect(const std::filesystem::path& file, std::wstring& error) {
     zip_archive::Reader zip;
-    if (!zip.open(file)) { error = L"This is not a ZIP file, or it is damaged."; return std::nullopt; }
+    if (!zip.open(file)) { error = tr(L"Plik ZIP jest uszkodzony lub nieprawidłowy."); return std::nullopt; }
     const auto text = zip.read("manifest.json", 1024 * 1024);
     const auto parsed = text ? json::parse(*text) : std::nullopt;
     if (!parsed || parsed->type != json::Value::Type::object || parsed->get("app") == nullptr || parsed->get("app")->stringOr() != "launchme") {
-        error = L"This is not a Launchme backup (no manifest.json)."; return std::nullopt;
+        error = tr(L"To nie jest kopia Launchme (brakuje manifest.json)."); return std::nullopt;
     }
     Manifest manifest;
     manifest.format = static_cast<uint32_t>(parsed->get("format") ? parsed->get("format")->numeric : 0);
-    if (manifest.format != format_version) { error = L"This backup comes from a newer Launchme; update it first."; return std::nullopt; }
+    if (manifest.format != format_version) { error = tr(L"Kopia pochodzi z nowszej wersji Launchme. Najpierw zaktualizuj program."); return std::nullopt; }
     if (const auto* value = parsed->get("app_version")) manifest.app_version = value->stringOr();
     if (const auto* value = parsed->get("system")) manifest.system = value->stringOr();
     if (const auto* value = parsed->get("created")) manifest.created = value->stringOr();
@@ -420,9 +421,9 @@ std::optional<Manifest> inspect(const std::filesystem::path& file, std::wstring&
         bool known = name == "manifest.json" || name == "secure.bin" || name == "settings/settings.ini" || name == "library/library-state.ini";
         for (const auto part : parts)
             if (name.starts_with(std::string(slug(part)) + "/files/")) known = true;
-        if (!known || !zip_archive::safeName(name)) { error = L"The backup holds an unexpected file: " + text_encoding::wideLenient(name); return std::nullopt; }
+        if (!known || !zip_archive::safeName(name)) { error = tr(L"Nieoczekiwany plik w kopii: ") + text_encoding::wideLenient(name); return std::nullopt; }
     }
-    if (manifest.sealed && zip.find("secure.bin") < 0) { error = L"The backup's encrypted part is missing."; return std::nullopt; }
+    if (manifest.sealed && zip.find("secure.bin") < 0) { error = tr(L"Brak zaszyfrowanej części kopii."); return std::nullopt; }
     return manifest;
 }
 
@@ -465,20 +466,20 @@ Result stageImport(const ImportInput& input) {
     if (!manifest) return fail(error);
     std::set<Part> chosen;
     for (const auto part : input.parts) if (manifest->has(part)) chosen.insert(part);
-    if (chosen.empty()) return fail(L"Nothing chosen to import.");
+    if (chosen.empty()) return fail(tr(L"Nie wybrano danych do importu."));
     zip_archive::Reader zip;
-    if (!zip.open(input.zip)) return fail(L"Cannot read the backup.");
+    if (!zip.open(input.zip)) return fail(tr(L"Nie można odczytać kopii."));
 
     std::vector<SecureFile> secure;
     const bool secret = std::any_of(chosen.begin(), chosen.end(), needsPassword);
     if (secret && manifest->sealed) {
         const auto bytes = zip.read("secure.bin", secure_limit);
-        if (!bytes) return fail(L"Cannot read the backup's encrypted part.");
+        if (!bytes) return fail(tr(L"Nie można odczytać zaszyfrowanej części kopii."));
         auto opened = password_crypto::open(input.password, *bytes);
-        if (!opened) return fail(L"Wrong password.");
+        if (!opened) return fail(tr(L"Błędne hasło."));
         auto unpacked = unpackSecure(*opened);
         std::fill(opened->begin(), opened->end(), '\0');
-        if (!unpacked) return fail(L"The backup's encrypted part is damaged.");
+        if (!unpacked) return fail(tr(L"Zaszyfrowana część kopii jest uszkodzona."));
         secure = std::move(*unpacked);
     }
 
@@ -487,7 +488,7 @@ Result stageImport(const ImportInput& input) {
     std::error_code ec;
     std::filesystem::remove_all(stage, ec);
     Cleanup stage_cleanup{stage, true};
-    if (!std::filesystem::create_directories(stage, ec) && ec) return fail(L"Cannot write to " + input.config.wstring());
+    if (!std::filesystem::create_directories(stage, ec) && ec) return fail(tr(L"Nie można zapisać w ") + input.config.wstring());
 
     uint64_t total = 0, done = 0;
     std::vector<int> entries;
@@ -505,7 +506,7 @@ Result stageImport(const ImportInput& input) {
     for (const int index : entries) {
         if (input.cancel && input.cancel()) { result.cancelled = true; return fail(L"Cancelled."); }
         const auto& entry = zip.entries()[static_cast<size_t>(index)];
-        if (!zip.extract(index, stage / fromEntry(entry.name))) return fail(L"Cannot unpack " + text_encoding::wideLenient(entry.name));
+        if (!zip.extract(index, stage / fromEntry(entry.name))) return fail(tr(L"Nie można rozpakować ") + text_encoding::wideLenient(entry.name));
         ++result.files;
         done += entry.size;
         if (input.progress) input.progress(done, total);
@@ -516,7 +517,7 @@ Result stageImport(const ImportInput& input) {
         // Protected again, now for this user on this computer.
         const bool written = item.protect ? protected_file::write(target, item.data, L"Launchme") : atomic_file::write(target, item.data);
         std::fill(item.data.begin(), item.data.end(), '\0');
-        if (!written) return fail(L"Cannot protect " + item.relative.wstring() + L" for this user.");
+        if (!written) return fail(tr(L"Nie można zabezpieczyć ") + item.relative.wstring() + tr(L" dla tego użytkownika."));
         ++result.files;
         done += item.data.size();
         if (input.progress) input.progress(done, total);
@@ -540,10 +541,10 @@ Result stageImport(const ImportInput& input) {
     if (!manifest->config.empty()) add_rule(manifest->config, input.config.wstring());
     plan.properties["paths"] = std::move(paths);
     plan.properties["source"] = json::string(entryPath(input.zip));
-    if (!atomic_file::write(stage / L"plan.json", json::serialize(plan))) return fail(L"Cannot write the import plan.");
+    if (!atomic_file::write(stage / L"plan.json", json::serialize(plan))) return fail(tr(L"Nie można zapisać planu importu."));
 
     discardPending(input.config);
-    if (!atomic_file::moveNew(stage, input.config / pending_folder)) return fail(L"Cannot prepare the import in " + input.config.wstring());
+    if (!atomic_file::moveNew(stage, input.config / pending_folder)) return fail(tr(L"Nie można przygotować importu w ") + input.config.wstring());
     stage_cleanup.path.clear();
     if (input.progress) input.progress(total, total);
     result.ok = true;

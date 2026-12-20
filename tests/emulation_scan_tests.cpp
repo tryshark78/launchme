@@ -12,8 +12,14 @@
 using namespace emulation_scan;
 
 int main(int argc, char** argv) {
-    if (argc == 2 && std::string_view(argv[1]) == "--live") {
-        const auto setup = load(systemEnvironment(), {});
+    if ((argc == 2 || argc == 4) && std::string_view(argv[1]) == "--live") {
+        emulators::Choices live;
+        if (argc == 4) {
+            live.overrides["eden"].program = std::filesystem::path(argv[2]);
+            live.systems["switch"] = "eden";
+            live.roms["switch"] = std::filesystem::path(argv[3]);
+        }
+        const auto setup = load(systemEnvironment(), {}, live);
         const auto out = [](const std::wstring& text) { std::cout << text_encoding::utf8Lenient(text); };
         out(L"roms: " + setup.paths.roms.wstring() + L" (" + setup.paths.origin + L")\ntools: " + setup.paths.tools.wstring() +
             L"\nemulators: " + setup.paths.emulators.wstring() + L"\n");
@@ -103,6 +109,22 @@ int main(int argc, char** argv) {
         if (!play.hidden || play.arguments.find(L"pcsx2.ps1") == std::wstring::npos) return 43;
         // By hand: DuckStation's program and arguments (%ROM% placed), and PS1 started with it.
         emulators::Choices choices;
+        {
+            const auto eden = root / L"Eden" / L"eden.exe";
+            const auto folder = eden.parent_path() / L"Nintendo Games";
+            const auto base = folder / L"Game [010099C022B96000][v0].nsp";
+            write(eden, "exe");
+            write(base, "rom");
+            write(folder / L"update + DLS" / L"Game [010099C022B96800].nsp", "update");
+            emulators::Choices switch_settings;
+            switch_settings.overrides["eden"].program = eden;
+            switch_settings.systems["switch"] = "eden";
+            switch_settings.roms["switch"] = folder;
+            const auto library = scan(load(environment, {}, switch_settings));
+            const auto game = std::find_if(library.games.begin(), library.games.end(), [&](const auto& g) { return g.rom == base; });
+            if (game == library.games.end() || game->play_action.target != eden.wstring() ||
+                game->play_action.arguments != L"-f -g \"" + base.wstring() + L"\"") return 151;
+        }
         choices.overrides["duckstation"] = {manual, L"-batch %ROM% -fullscreen"};
         choices.systems["psx"] = "duckstation";
         setup = load(environment, roms, choices);
@@ -200,6 +222,8 @@ int main(int argc, char** argv) {
         write(custom_ps5 / L"Empty Game" / L"readme.txt", "not a game");
         write(custom_ps5 / L"readme.txt", "ignored");
         write(roms / L"switch" / L"Original.nsp", "rom");
+        write(roms / L"switch" / L"Extras" / L"Update [010099C022B96800].nsp", "update");
+        write(roms / L"switch" / L"Extras" / L"DLC [01006A800016F045].nsp", "dlc");
         write(roms / L"Loose.nsp", "rom");
         choices = {};
         choices.roms = {{"ps2", custom_ps2}, {"switch2", custom_switch2}, {"ps5", custom_ps5}};

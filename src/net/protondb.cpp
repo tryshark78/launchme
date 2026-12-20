@@ -16,14 +16,14 @@ bool knownTier(std::string_view tier) {
     return false;
 }
 
-const wchar_t* tierName(std::string_view tier, bool english) {
-    if (tier == "platinum") return english ? L"Platinum" : L"Platyna";
-    if (tier == "gold") return english ? L"Gold" : L"Złoto";
-    if (tier == "silver") return english ? L"Silver" : L"Srebro";
-    if (tier == "bronze") return english ? L"Bronze" : L"Brąz";
-    if (tier == "borked") return english ? L"Borked" : L"Nie działa";
-    if (tier == "native") return english ? L"Native" : L"Natywna";
-    if (tier == "pending") return english ? L"Pending" : L"W toku";
+const wchar_t* tierName(std::string_view tier, i18n::Language language) {
+    if (tier == "platinum") return i18n::translate(trKey(L"Platyna"), language);
+    if (tier == "gold") return i18n::translate(trKey(L"Złoto"), language);
+    if (tier == "silver") return i18n::translate(trKey(L"Srebro"), language);
+    if (tier == "bronze") return i18n::translate(trKey(L"Brąz"), language);
+    if (tier == "borked") return i18n::translate(trKey(L"Nie działa"), language);
+    if (tier == "native") return i18n::translate(trKey(L"Natywna"), language);
+    if (tier == "pending") return i18n::translate(trKey(L"W toku"), language);
     return L"";
 }
 } // namespace
@@ -99,17 +99,16 @@ std::optional<Summary> fetch(uint32_t app, const Get& get) {
     return answered ? std::optional<Summary>(result) : std::nullopt;
 }
 
-std::wstring label(const Summary& summary, bool english) {
+std::wstring label(const Summary& summary, i18n::Language language) {
     std::wstring result;
     if (!summary.tier.empty() && summary.tier != "pending") {
-        result = std::wstring(L"ProtonDB: ") + tierName(summary.tier, english);
+        result = std::wstring(L"ProtonDB: ") + tierName(summary.tier, language);
         if (!summary.trending.empty() && summary.trending != summary.tier && summary.trending != "pending")
-            result += std::wstring(english ? L" (now " : L" (ostatnio ") + tierName(summary.trending, english) + L")";
+            result += std::wstring(i18n::translate(trKey(L" (ostatnio "), language)) + tierName(summary.trending, language) + L")";
     }
     if (summary.deck >= 1 && summary.deck <= 3) {
-        static constexpr const wchar_t* deck_en[] = {L"", L"Unsupported", L"Playable", L"Verified"};
-        static constexpr const wchar_t* deck_pl[] = {L"", L"Nieobsługiwana", L"Grywalna", L"Zweryfikowana"};
-        result += (result.empty() ? L"" : L" · ") + std::wstring(L"Steam Deck: ") + (english ? deck_en : deck_pl)[summary.deck];
+        static constexpr const wchar_t* deck[] = {L"", trKey(L"Nieobsługiwana"), trKey(L"Grywalna"), trKey(L"Zweryfikowana")};
+        result += (result.empty() ? L"" : L" · ") + std::wstring(L"Steam Deck: ") + i18n::translate(deck[summary.deck], language);
     }
     return result;
 }

@@ -14,22 +14,27 @@ using namespace render_detail;
 bool Renderer::font(ComPtr<IDWriteTextFormat>& destination, float size, DWRITE_FONT_WEIGHT weight,
                     DWRITE_TEXT_ALIGNMENT alignment) {
     HRESULT hr = E_FAIL;
-    if (lexend_fonts_ && font_family_ == L"Lexend") hr = dwrite_->CreateTextFormat(L"Lexend", lexend_fonts_.Get(), weight,
+    // Lexend has no Cyrillic. SST is an optional, user-supplied font with unknown coverage.
+    // Use one complete family for Russian layout and measurement, keeping the saved preference.
+    if (font_language_ == i18n::Language::ru && (font_family_ == L"Lexend" || font_family_ == L"SST"))
+        hr = dwrite_->CreateTextFormat(L"Segoe UI", nullptr, weight, DWRITE_FONT_STYLE_NORMAL,
+                                       DWRITE_FONT_STRETCH_NORMAL, size, i18n::localeName(), destination.GetAddressOf());
+    else if (lexend_fonts_ && font_family_ == L"Lexend") hr = dwrite_->CreateTextFormat(L"Lexend", lexend_fonts_.Get(), weight,
                                                    DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL,
-                                                   size, L"pl-PL", destination.GetAddressOf());
+                                                   size, i18n::localeName(), destination.GetAddressOf());
     else if (sst_fonts_ && font_family_ == L"SST") hr = dwrite_->CreateTextFormat(L"SST", sst_fonts_.Get(), weight,
                                                    DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL,
-                                                   size, L"pl-PL", destination.GetAddressOf());
+                                                   size, i18n::localeName(), destination.GetAddressOf());
     else if (font_family_ != L"SST" && font_family_ != L"Lexend")
         hr = dwrite_->CreateTextFormat(font_family_.c_str(), nullptr, weight,
                                       DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL,
-                                      size, L"pl-PL", destination.GetAddressOf());
+                                      size, i18n::localeName(), destination.GetAddressOf());
     if (FAILED(hr)) hr = dwrite_->CreateTextFormat(L"Segoe UI Variable Display", nullptr, weight,
                                                   DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL,
-                                                  size, L"pl-PL", destination.GetAddressOf());
+                                                  size, i18n::localeName(), destination.GetAddressOf());
     if (FAILED(hr)) hr = dwrite_->CreateTextFormat(L"Segoe UI", nullptr, weight,
                                                    DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL,
-                                                   size, L"pl-PL", destination.GetAddressOf());
+                                                   size, i18n::localeName(), destination.GetAddressOf());
     if (FAILED(hr)) return false;
     destination->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
     destination->SetTextAlignment(alignment);
@@ -41,6 +46,7 @@ bool Renderer::font(ComPtr<IDWriteTextFormat>& destination, float size, DWRITE_F
 }
 
 bool Renderer::createFonts() {
+    font_language_ = i18n::language();
     type_metrics_.clear();
     for (auto& format : retro_fonts_) format.Reset(); // Their stand-in without the pixel font follows the interface's.
     shelf_spines_.clear(); // Printed in the interface's font.
@@ -48,7 +54,7 @@ bool Renderer::createFonts() {
     summary_fit_ = {};
     cd_pen_font_.Reset();
     if (FAILED(dwrite_->CreateTextFormat(L"Segoe Print", nullptr, DWRITE_FONT_WEIGHT_NORMAL, DWRITE_FONT_STYLE_NORMAL,
-        DWRITE_FONT_STRETCH_NORMAL, 23, L"pl-PL", cd_pen_font_.GetAddressOf())) && !font(cd_pen_font_, 23, DWRITE_FONT_WEIGHT_NORMAL)) return false;
+        DWRITE_FONT_STRETCH_NORMAL, 23, i18n::localeName(), cd_pen_font_.GetAddressOf())) && !font(cd_pen_font_, 23, DWRITE_FONT_WEIGHT_NORMAL)) return false;
     return font(hero_font_, 53, DWRITE_FONT_WEIGHT_LIGHT) &&
            font(label_font_, 12, DWRITE_FONT_WEIGHT_SEMI_BOLD) &&
            font(button_font_, 15, DWRITE_FONT_WEIGHT_SEMI_BOLD, DWRITE_TEXT_ALIGNMENT_CENTER) &&
@@ -112,7 +118,7 @@ bool Renderer::createDesktopFonts() {
 }
 
 void Renderer::setFontFamily(std::wstring family) {
-    if (family == font_family_) return;
+    if (family == font_family_ && font_language_ == i18n::language()) return;
     font_family_ = std::move(family);
     hero_font_.Reset(); label_font_.Reset(); button_font_.Reset(); action_font_.Reset(); category_font_.Reset();
     menu_font_.Reset(); sidebar_font_.Reset(); category_active_font_.Reset(); friend_name_font_.Reset();
@@ -121,7 +127,7 @@ void Renderer::setFontFamily(std::wstring family) {
     details_body_font_.Reset();
     clock_font_.Reset(); clock_date_font_.Reset(); tile_value_font_.Reset();
     index_font_.Reset(); metro_tab_font_.Reset(); psfive_name_font_.Reset(); psfive_clock_font_.Reset();
-    psfive_tab_font_.Reset(); psfive_tab_idle_font_.Reset(); psfive_button_font_.Reset();
+    psfive_tab_font_.Reset(); psfive_tab_idle_font_.Reset(); psfive_button_font_.Reset(); psfive_summary_font_.Reset();
     desktop_font_.Reset(); desktop_strong_font_.Reset(); desktop_small_font_.Reset(); desktop_label_font_.Reset();
     desktop_title_font_.Reset(); desktop_heading_font_.Reset(); desktop_button_font_.Reset(); desktop_body_font_.Reset();
     // Made on the first reading in the chosen family too: made again on the next.
@@ -140,7 +146,11 @@ void Renderer::text(const std::wstring& value, float x, float y, float width, fl
     brush(ink);
     // Match the original rectangle's effective extents, including float rounding
     // during card animation. The cache changes shaping work, not layout or clipping.
-    if (auto* layout = text_layouts_.get(dwrite_.Get(), value, format, (x + width) - x, (y + height) - y)) {
+    const auto adjust = [&](IDWriteTextLayout* layout) {
+        if (format == action_font_.Get() || format == psfive_button_font_.Get())
+            fitButton(layout, value, width, format);
+    };
+    if (auto* layout = text_layouts_.get(dwrite_.Get(), value, format, (x + width) - x, (y + height) - y, 0, adjust)) {
         target_->DrawTextLayout(D2D1::Point2F(x, y), layout, solid_.Get(), D2D1_DRAW_TEXT_OPTIONS_CLIP);
         return;
     }
@@ -206,6 +216,18 @@ Renderer::TypeMetrics Renderer::typeMetrics(IDWriteTextFormat* format) {
     return result;
 }
 
+// Only shrink short controls, never a game title or multi-line body. This runs on a
+// cache miss and changes the layout, not the shared font used by neighbouring buttons.
+void Renderer::fitButton(IDWriteTextLayout* layout, const std::wstring& value, float width, IDWriteTextFormat* format) {
+    if (font_language_ != i18n::Language::ru || width <= 4 || value.empty() || value.size() > 48) return;
+    const float advance = textAdvance(value, format);
+    if (advance <= width - 2) return;
+    const float size = format->GetFontSize();
+    const float scale = std::max(0.72f, (width - 2) / advance);
+    layout->SetFontSize(size * scale, {0, static_cast<UINT32>(value.size())});
+    layout->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
+}
+
 void Renderer::textLine(const std::wstring& value, float x, float center_y, float width, IDWriteTextFormat* format,
                         D2D1_COLOR_F ink, std::optional<DWRITE_TEXT_ALIGNMENT> alignment) {
     if (value.empty() || width <= 0 || !format) return;
@@ -215,6 +237,10 @@ void Renderer::textLine(const std::wstring& value, float x, float center_y, floa
     const auto adjust = [&](IDWriteTextLayout* layout) {
         layout->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_NEAR);
         if (alignment) layout->SetTextAlignment(*alignment);
+        if (format == desktop_button_font_.Get() || format == button_font_.Get() ||
+            format == action_font_.Get() || format == psfive_button_font_.Get() ||
+            alignment == DWRITE_TEXT_ALIGNMENT_CENTER)
+            fitButton(layout, value, width, format);
     };
     const uint32_t variant = text_variant_line + (alignment ? 1 + static_cast<uint32_t>(*alignment) : 0);
     ComPtr<IDWriteTextLayout> created;

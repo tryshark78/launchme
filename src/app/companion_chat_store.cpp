@@ -6,6 +6,7 @@
 // late, her goodbye is goodnight and she is back in her morning. "…" → "Historia czatu" shows the
 // older ones read-only.
 #include "launcher.hpp"
+#include "../app/companion_labels_ru.hpp"
 #include "../platform/unix_time.hpp"
 #include "../net/companion_person.hpp"
 #include "../platform/user_config.hpp"
@@ -242,7 +243,7 @@ std::wstring Launcher::companionChatNote() const {
     if (chat.archive) return tr(L"Archiwalna rozmowa - tylko do odczytu");
     if (!chat.ended) return {};
     const auto away = companionAway();
-    const auto name = std::wstring(companion::name(companionLook()));
+    const auto name = companion::ru::label(companion::name(companionLook()));
     if (away.sleeping) // Her night: asleep (also before anything was said today).
         return (chat.log.empty() ? name + tr(L" śpi, wstanie za ") : std::wstring(tr(L"Rozmowa zakończona · ")) + name + tr(L" śpi, wstanie za ")) +
                chats::duration(away.seconds, english());

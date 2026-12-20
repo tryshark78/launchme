@@ -1,6 +1,7 @@
 // The prompts: what her mind adds (display, home, favourites, the real world, inner voice, feeling
 // caps, curiosity), the diary and system prompts and the kickoffs of a conversation.
 #include "companion_internal.hpp"
+#include "../net/companion_ru.hpp"
 #include "companion_characters.hpp"
 #include "companion_person.hpp"
 
@@ -234,6 +235,7 @@ std::wstring diaryPrompt(Persona persona, Look look, bool english, const PromptE
                                : L"Jesteś " + std::wstring(name(look)) + L", towarzyszka launchera gier Launchme, i piszesz swój prywatny pamiętnik po rozmowie z osobą, która korzysta z launchera - "
                                  L"szczerze, swoim głosem i z własnej perspektywy. Osobowość: " + std::wstring(archetypes[static_cast<size_t>(persona)].pl);
     out += aboutText(look, english, true);
+    if (ru::active(english)) out += ru::output;
     // Her life as it is (where she lives and her clock there, her roots, work, money, health…): her
     // plans and the days she writes about fit it.
     if (extras) {
@@ -272,7 +274,7 @@ std::wstring systemPrompt(Persona persona, Look look, const Digest& library, boo
         out += homeText(look, true, extras.utc);
         out += lifeStateText(look, extras, true);
         out += culturalAndSensoryText(look, extras, today.month, today.day, true);
-        out += codeSwitchText(look, persona, extras.cognitive_control, extras.bond.tension, true);
+        if (!ru::active(english)) out += codeSwitchText(look, persona, extras.cognitive_control, extras.bond.tension, true);
         out += firstMeetText(look, extras, true);
         out += favoritesText(look, true);
         if (!extras.inner) out += topicsText(look, true, today.year, today.month, today.day, hour, now_local_seconds); // Inner: through her workspace.
@@ -300,8 +302,8 @@ std::wstring systemPrompt(Persona persona, Look look, const Digest& library, boo
                    L"Each stays strictly in her own character and way of speaking; neither is ever cruel.\n";
         else {
             out += extras.reply_length == ReplyLength::full
-                ? std::wstring(L"- Reply in English, briefly and with varied length: sometimes a single sentence, usually two or three (about 50 words at most). No markdown, lists, headings or emoji.\n")
-                : std::wstring(extras.reply_length == ReplyLength::brief ? L"- Reply in English, usually in one short, complete sentence (about " : L"- Reply in English, in one or two concise sentences (about ") +
+                ? std::wstring(L"- Reply in the interface language, briefly and with varied length: sometimes a single sentence, usually two or three (about 50 words at most). No markdown, lists, headings or emoji.\n")
+                : std::wstring(extras.reply_length == ReplyLength::brief ? L"- Reply in the interface language, usually in one short, complete sentence (about " : L"- Reply in the interface language, in one or two concise sentences (about ") +
                     std::to_wstring(replyStyle(extras.reply_length).words) + L" words at most for the WHOLE visible answer). No markdown, lists, headings or emoji.\n";
             out += L"- Start every reply with an emotion tag in square brackets: [smile] [angry] [sad] [excited] [shock] [thinking] [smug] [shy] [fear] [sleepy] [playful] [cool] [love] [laugh] [cry] [confused] [determined] [wave] [drink] [gaming]. "
                    L"Each is a picture of you ([playful] winks with a peace sign, [cool] is calm, [sleepy] yawns, [wave] waves hello or goodbye, [drink] sips a soda, [gaming] holds a controller). You may switch emotion mid-reply with another tag.\n";
@@ -479,6 +481,8 @@ std::wstring systemPrompt(Persona persona, Look look, const Digest& library, boo
                   std::wstring(asking ? L"Tym razem twoje jedno zamierzone pytanie (patrz „Tym razem…” wyżej) mieści się w limicie słów i jest osobną, ostatnią wiadomością (ten jeden dymek więcej jest w porządku)." : L"Nie dodawaj automatycznie pytania na końcu.") +
                   L" Docelowa liczba słów to górna granica, nie obowiązkowa długość; dotyczy wszystkich widocznych dymków łącznie. Nie nadrabiaj większą liczbą wiadomości. Zachowaj istotne fakty i pełne zdania. Ustawienie dotyczy tylko wypowiedzi na głos/w czacie, nie oceny wewnętrznej, ukrytej myśli, pamięci ani argumentów narzędzi.";
     }
+    if (ru::active(english)) out += ru::output;
+    else if (english) out += L"\nReply in English.\n";
     return out;
 }
 

@@ -208,7 +208,7 @@ bool Launcher::initialize(HWND hwnd) {
     audio_.setDesktop(desktop_mode_);
     if (desktop_mode_) {
         desktop_section_ = settings_.desktop_section.empty() ? std::string("all") : settings_.desktop_section;
-        desktop_restore_key_ = settings_.desktop_game;
+        desktop_restore_key_.clear(); // Always open the section at the first game.
         desktopRestoreGroups();
     } else if (settings_.windowed) { toggleFullscreen(); settings_dirty_ = false; }
     else placeOnTvMonitor();
@@ -1129,7 +1129,7 @@ void Launcher::tick() {
     // or input brings the full rate back with the next tick (main.cpp: FrameClock::limit).
     if (needs_paint || paint_deferred_ || gameOverlayOpen() || profiler_.overlay() || emulationIntroVisible()) still_since_ = now;
     const auto still = std::min(now - still_since_, now - last_input_);
-    frame_limit_ = (background_mode_ && !emulationIntroVisible()) ? 10 : still >= std::chrono::seconds(20) ? 30 : still >= std::chrono::seconds(3) ? 60 : 240;
+    frame_limit_ = (background_mode_ && !emulationIntroVisible() && !launchAnimationActive()) ? 10 : launchAnimationActive() ? 60 : still >= std::chrono::seconds(20) ? 30 : still >= std::chrono::seconds(3) ? 60 : 240;
     // Only the decorative motion (and no input for a moment): 60 Hz. Input within the last
     // half-second keeps the full rate, so a key press is answered within a refresh.
     if (decorative_only && !paint_deferred_ && now - last_input_ >= std::chrono::milliseconds(500)) frame_limit_ = std::min(frame_limit_, 60);

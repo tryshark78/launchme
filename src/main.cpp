@@ -1,3 +1,4 @@
+#include "i18n/i18n.hpp"
 #include "app/launcher.hpp"
 #include "app/message_dispatch.hpp"
 #include "platform/diagnostics.hpp"
@@ -605,6 +606,7 @@ LRESULT CALLBACK windowProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lpara
 
 #ifdef _WIN32
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show_command) {
+    i18n::setLanguage(i18n::systemLanguage()); // Startup errors precede loading the saved language.
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     // A Jump List entry (--jump=<command>): a running launcher takes it and this process ends; else it
     // waits in this one until its library is ready.
@@ -632,7 +634,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show_command) {
         std::error_code ec; companion_copy = std::filesystem::weakly_canonical(companion_copy, ec);
         const auto restored = ec ? companion::backup::Result{} : companion::backup::openCopy(companion_copy);
         if (!restored.ok || !SetEnvironmentVariableW(L"LAUNCHME_CONFIG_DIR", restored.path.c_str())) {
-            MessageBoxW(nullptr, restored.error.empty() ? L"Cannot open companion backup." : restored.error.c_str(), L"Launchme - companion backup", MB_ICONERROR | MB_OK);
+            MessageBoxW(nullptr, restored.error.empty() ? tr(L"Nie można otworzyć kopii asystentki.") : restored.error.c_str(), tr(L"Launchme — kopia asystentki"), MB_ICONERROR | MB_OK);
             return 1;
         }
     }
@@ -661,7 +663,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show_command) {
     };
     app_identity::setProcess(); // Before any window: the taskbar groups and pins by it.
     if (const HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED); FAILED(com))
-        return startupFailure(L"Launchme cannot start: COM initialization failed", com);
+        return startupFailure(tr(L"Launchme nie może wystartować. Błąd inicjalizacji COM"), com);
     WNDCLASSEXW wc{sizeof(wc)};
     wc.style = CS_HREDRAW | CS_VREDRAW | CS_DBLCLKS;
     wc.lpfnWndProc = windowProc;
@@ -673,7 +675,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show_command) {
     wc.hIconSm = static_cast<HICON>(LoadImageW(instance, MAKEINTRESOURCEW(1), IMAGE_ICON,
         GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), LR_DEFAULTCOLOR));
     wc.lpszClassName = L"LaunchmeNativeWindow";
-    if (!RegisterClassExW(&wc)) { const auto error = HRESULT_FROM_WIN32(GetLastError()); CoUninitialize(); return startupFailure(L"Launchme cannot start: window class registration failed", error); }
+    if (!RegisterClassExW(&wc)) { const auto error = HRESULT_FROM_WIN32(GetLastError()); CoUninitialize(); return startupFailure(tr(L"Launchme nie może wystartować. Błąd rejestracji klasy okna"), error); }
     const int width = GetSystemMetrics(SM_CXSCREEN), height = GetSystemMetrics(SM_CYSCREEN);
     const int x = 0, y = 0;
     HWND hwnd = CreateWindowExW(0, wc.lpszClassName, L"launchme", WS_POPUP | WS_SYSMENU | WS_MINIMIZEBOX,
@@ -682,7 +684,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show_command) {
         const auto error = HRESULT_FROM_WIN32(GetLastError());
         CoUninitialize();
         // Launcher::initialize logged which part failed (graphics, mostly: a missing or broken GPU driver).
-        return startupFailure(L"Launchme cannot start: the window or its graphics could not be created. See launchme.log in %LOCALAPPDATA%\\Launchme", error);
+        return startupFailure(tr(L"Nie można utworzyć okna lub grafiki Launchme. Zobacz launchme.log w %LOCALAPPDATA%\\Launchme"), error);
     }
     main_window = hwnd;
     app_identity::setWindow(hwnd);
@@ -936,6 +938,7 @@ void waitForExit(pid_t pid) {
 } // namespace
 
 int main(int argc, char** argv) {
+    i18n::setLanguage(i18n::systemLanguage()); // Startup errors precede loading the saved language.
     // A second start (--jump=<command>): a running launcher takes it and this process ends; else it
     // waits in this one until its library is ready.
     std::wstring jump;
@@ -959,7 +962,7 @@ int main(int argc, char** argv) {
         std::error_code ec; companion_copy = std::filesystem::weakly_canonical(companion_copy, ec);
         const auto restored = ec ? companion::backup::Result{} : companion::backup::openCopy(companion_copy);
         if (!restored.ok || !SetEnvironmentVariableW(L"LAUNCHME_CONFIG_DIR", restored.path.wstring().c_str())) {
-            MessageBoxW(nullptr, restored.error.empty() ? L"Cannot open companion backup." : restored.error.c_str(), L"Launchme - companion backup", MB_ICONERROR | MB_OK);
+            MessageBoxW(nullptr, restored.error.empty() ? tr(L"Nie można otworzyć kopii asystentki.") : restored.error.c_str(), tr(L"Launchme — kopia asystentki"), MB_ICONERROR | MB_OK);
             return 1;
         }
     }
@@ -979,16 +982,16 @@ int main(int argc, char** argv) {
         return 1;
     };
     // SDL's video, events and gamepads on this (the main) thread: Wayland or X11.
-    if (std::string error; !lm_window::start(error)) return startupFailure(L"Launchme cannot start: no display (SDL video)", error);
+    if (std::string error; !lm_window::start(error)) return startupFailure(tr(L"Nie można uruchomić Launchme. Brak ekranu (SDL video)"), error);
     if (const HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED); FAILED(com))
-        return startupFailure(L"Launchme cannot start: COM initialization failed", {});
+        return startupFailure(tr(L"Launchme nie może wystartować. Błąd inicjalizacji COM"), {});
     WNDCLASSEXW wc{sizeof(wc)};
     wc.style = CS_HREDRAW | CS_VREDRAW | CS_DBLCLKS;
     wc.lpfnWndProc = windowProc;
     wc.hInstance = GetModuleHandleW(nullptr);
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     wc.lpszClassName = L"LaunchmeNativeWindow";
-    if (!RegisterClassExW(&wc)) { CoUninitialize(); return startupFailure(L"Launchme cannot start: window class registration failed", {}); }
+    if (!RegisterClassExW(&wc)) { CoUninitialize(); return startupFailure(tr(L"Launchme nie może wystartować. Błąd rejestracji klasy okna"), {}); }
     const int width = GetSystemMetrics(SM_CXSCREEN), height = GetSystemMetrics(SM_CYSCREEN);
     HWND hwnd = CreateWindowExW(0, wc.lpszClassName, L"launchme", WS_POPUP | WS_SYSMENU | WS_MINIMIZEBOX,
                                 0, 0, width, height, nullptr, nullptr, wc.hInstance, nullptr);
@@ -996,7 +999,7 @@ int main(int argc, char** argv) {
         const auto detail = lm_window::lastError();
         CoUninitialize();
         // Launcher::initialize logged which part failed (graphics, mostly).
-        return startupFailure(L"Launchme cannot start: the window or its graphics could not be created. See launchme.log in the data folder",
+        return startupFailure(tr(L"Nie można utworzyć okna lub grafiki Launchme. Zobacz launchme.log w folderze danych"),
                               detail);
     }
     main_window = hwnd;

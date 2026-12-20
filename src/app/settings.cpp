@@ -197,7 +197,7 @@ void Launcher::settingsChanged(bool shelves) {
     applyCrt();
     renderer_.setConsoleColors(settings_.console_colors);
     renderer_.setMetroLight(settings_.metro_light);
-    renderer_.setWallpaperPlaces(settings_.wallpaper_snitch, settings_.wallpaper_menus, settings_.wallpaper_artwork, settings_.wallpaper_tiles);
+    renderer_.setWallpaperPlaces(settings_.wallpaper_snitch, settings_.wallpaper_menus, settings_.wallpaper_artwork, settings_.wallpaper_tiles || !engine_media_.empty());
     configureGameOverlay();
     audio_.setMusicLevel(settings_.music_volume);
     audio_.suppressMusic(settings_.game_music);
@@ -278,6 +278,14 @@ void Launcher::settingsSetLevel(float level) {
         settingsChanged();
         return;
     }
+    case Id::wallpaper_speed:
+        settings_.wallpaper_speed = 50 + 5 * static_cast<int>(std::round(level * 30));
+        settingsChanged();
+        return;
+    case Id::wallpaper_volume:
+        settings_.wallpaper_volume = 5 * static_cast<int>(std::round(level * 20));
+        settingsChanged();
+        return;
     case Id::game_music_volume:
         settings_.game_music_volume = std::round(level * 20) / 20.0f;
         audio_.setGameMusicLevel(settings_.game_music_volume);
@@ -371,7 +379,7 @@ void Launcher::settingsAdjust(int amount) {
         const int steps = sizeSteps(row.id);
         const float range = steps ? steps - 1.0f : row.id == Id::music ? 40.0f : row.id == Id::opacity ? 98.0f : row.id == Id::ui_volume ? 20.0f :
                             row.id == Id::system_volume ? 50.0f :
-                            row.id == Id::glow_level || row.id == Id::background_grid || row.id == Id::glass || row.id == Id::psfive_dim || row.id == Id::glassy_dim || row.id == Id::trailer_volume || row.id == Id::game_music_volume || row.id == Id::music_player_volume ? 20.0f : 69.0f;
+                            row.id == Id::wallpaper_speed ? 30.0f : row.id == Id::wallpaper_volume || row.id == Id::glow_level || row.id == Id::background_grid || row.id == Id::glass || row.id == Id::psfive_dim || row.id == Id::glassy_dim || row.id == Id::trailer_volume || row.id == Id::game_music_volume || row.id == Id::music_player_volume ? 20.0f : 69.0f;
         settingsSetLevel(row.level + amount / range);
     } else if (amount < 0) settings_state_.options = false;
     else if (!settings_rows_.empty() && (settings_rows_[settings_state_.row()].control == Control::platform ||
@@ -901,9 +909,11 @@ bool Launcher::applyLanguage() {
                       settings_.language == LanguageChoice::pt_br ? i18n::Language::pt_br :
                       settings_.language == LanguageChoice::es ? i18n::Language::es :
                       settings_.language == LanguageChoice::de ? i18n::Language::de :
-                      settings_.language == LanguageChoice::fr ? i18n::Language::fr : i18n::Language::pl;
+                      settings_.language == LanguageChoice::fr ? i18n::Language::fr :
+                      settings_.language == LanguageChoice::ru ? i18n::Language::ru : i18n::Language::pl;
     if (next == i18n::language()) return false;
     i18n::setLanguage(next);
+    if (hwnd_ && settings_.translate_language.empty()) descriptionTranslationReset();
     // Store descriptions are localized: the list view asks again in the new language.
     preview_.clear();
     // Stand-in names are stored in the game list that buildShelves() copies from.

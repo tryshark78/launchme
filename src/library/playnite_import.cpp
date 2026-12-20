@@ -1,3 +1,4 @@
+#include "../i18n/i18n.hpp"
 #include "playnite_import.hpp"
 #include "battlenet.hpp"
 #include "emulation_platforms.hpp"
@@ -92,7 +93,7 @@ std::optional<Library> read(const std::filesystem::path& source, const std::file
     if (std::filesystem::is_regular_file(source, ec)) {
         // Playnite's backup: library\games.db … and libraryfiles\<game>\cover.jpg.
         zip = std::make_unique<zip_archive::Reader>();
-        if (!zip->open(source)) { error = L"This is not a ZIP file, or it is damaged."; return std::nullopt; }
+        if (!zip->open(source)) { error = tr(L"Plik ZIP jest uszkodzony lub nieprawidłowy."); return std::nullopt; }
         std::filesystem::remove_all(scratch, ec);
         folder = scratch / L"library";
         bool found = false;
@@ -102,14 +103,14 @@ std::optional<Library> read(const std::filesystem::path& source, const std::file
             if (!name.starts_with("library/") || !name.ends_with(".db") || name.find('/', 8) != std::string::npos) continue;
             const auto file = name.substr(8);
             if (file.find("..") != std::string::npos || file.empty()) continue;
-            if (!zip->extract(static_cast<int>(i), folder / text_encoding::wideLenient(file))) { error = L"Cannot unpack the Playnite backup."; return std::nullopt; }
+            if (!zip->extract(static_cast<int>(i), folder / text_encoding::wideLenient(file))) { error = tr(L"Nie można rozpakować kopii Playnite."); return std::nullopt; }
             found |= file == "games.db";
         }
-        if (!found) { error = L"This ZIP is no Playnite backup (no library\\games.db)."; return std::nullopt; }
+        if (!found) { error = tr(L"To nie jest kopia Playnite (brakuje library\\games.db)."); return std::nullopt; }
     } else if (!std::filesystem::is_regular_file(folder / L"games.db", ec) && std::filesystem::is_regular_file(folder / L"library" / L"games.db", ec)) {
         folder /= L"library"; // Playnite's own folder (a portable copy).
     }
-    if (!std::filesystem::is_regular_file(folder / L"games.db", ec)) { error = L"No games.db here: choose Playnite's library folder or its backup."; return std::nullopt; }
+    if (!std::filesystem::is_regular_file(folder / L"games.db", ec)) { error = tr(L"Brak games.db. Wybierz folder biblioteki Playnite lub jej kopię."); return std::nullopt; }
 
     Library library;
     library.files = folder / L"files";
@@ -181,7 +182,7 @@ std::optional<Library> read(const std::filesystem::path& source, const std::file
             if (const auto found = wanted.find(name); found != wanted.end() && zip_archive::safeName(name)) zip->extract(static_cast<int>(i), found->second);
         }
     }
-    if (library.games.empty()) { error = L"Playnite's library holds no games."; return std::nullopt; }
+    if (library.games.empty()) { error = tr(L"Biblioteka Playnite nie zawiera gier."); return std::nullopt; }
     return library;
 }
 
@@ -308,23 +309,23 @@ Plan plan(const Library& library, const Options& options, const Accounts& accoun
 }
 
 bool stage(const Plan& plan, const std::filesystem::path& config, std::wstring& error) {
-    if (profile_transfer::pending(config)) { error = L"Another import waits for Launchme's restart."; return false; }
+    if (profile_transfer::pending(config)) { error = tr(L"Inny import czeka na ponowne uruchomienie Launchme."); return false; }
     const auto folder = config / L"import-pending.new";
     std::error_code ec;
     std::filesystem::remove_all(folder, ec);
     struct Cleanup { std::filesystem::path path; ~Cleanup() { if (!path.empty()) { std::error_code ignored; std::filesystem::remove_all(path, ignored); } } } cleanup{folder};
     if (!saveLibraryState(plan.state, folder / L"library" / L"library-state.ini")) {
         std::filesystem::create_directories(folder / L"library", ec);
-        if (!saveLibraryState(plan.state, folder / L"library" / L"library-state.ini")) { error = L"Cannot write the import."; return false; }
+        if (!saveLibraryState(plan.state, folder / L"library" / L"library-state.ini")) { error = tr(L"Nie można zapisać importu."); return false; }
     }
-    if (!plan.games.empty() && !custom_games::save(plan.games, folder / L"library" / L"files" / L"custom-games.json")) { error = L"Cannot write the import."; return false; }
+    if (!plan.games.empty() && !custom_games::save(plan.games, folder / L"library" / L"files" / L"custom-games.json")) { error = tr(L"Nie można zapisać importu."); return false; }
     uint32_t id = local_artwork_first_id + 0x100;
     for (const auto& picture : plan.pictures) {
         const auto selection = folder / L"artwork" / L"files" / L"artwork" / L"selections" / text_encoding::wideLenient(key_codec::encode(picture.key));
         std::filesystem::create_directories(selection / picture.kind, ec);
         const auto image = selection / picture.kind / (std::to_wstring(++id) + L".img");
         if (!std::filesystem::copy_file(picture.file, image, std::filesystem::copy_options::overwrite_existing, ec) ||
-            !atomic_file::write(selection / (picture.kind + L".selected"), "1 " + std::to_string(id) + '\n')) { error = L"Cannot copy a picture."; return false; }
+            !atomic_file::write(selection / (picture.kind + L".selected"), "1 " + std::to_string(id) + '\n')) { error = tr(L"Nie można skopiować obrazu."); return false; }
     }
     auto document = json::object();
     document.properties["mode"] = json::string("merge");
@@ -341,8 +342,8 @@ bool stage(const Plan& plan, const std::filesystem::path& config, std::wstring& 
     document.properties["parts"] = std::move(parts);
     document.properties["paths"] = json::array();
     document.properties["source"] = json::string("playnite");
-    if (!atomic_file::write(folder / L"plan.json", json::serialize(document))) { error = L"Cannot write the import."; return false; }
-    if (!atomic_file::moveNew(folder, config / profile_transfer::pending_folder)) { error = L"Cannot prepare the import."; return false; }
+    if (!atomic_file::write(folder / L"plan.json", json::serialize(document))) { error = tr(L"Nie można zapisać importu."); return false; }
+    if (!atomic_file::moveNew(folder, config / profile_transfer::pending_folder)) { error = tr(L"Nie można przygotować importu."); return false; }
     cleanup.path.clear();
     return true;
 }

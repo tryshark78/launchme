@@ -46,8 +46,8 @@ int main() {
             const auto file = localSoundFile(option.file);
             if (!decodes(file)) { std::wcerr << L"Interface sound missing or failed to decode: " << option.file << L'\n'; return finish(7); }
             if (uiSoundPack(&option))
-                for (const auto* name : {L"open.mp3", L"back.mp3", L"start.mp3"})
-                    if (!decodes(file.parent_path() / name)) { std::wcerr << L"UI SFX cue missing: " << name << L'\n'; return finish(7); }
+                for (const auto* name : {L"open", L"back", L"start", L"notification"})
+                    if (!decodes(file.parent_path() / (std::wstring(name) + file.extension().wstring()))) { std::wcerr << L"UI SFX cue missing: " << name << L'\n'; return finish(7); }
         }
     for (const auto& option : boot_sounds) if (option.file && localSoundFile(option.file).empty()) return finish(8);
     // Only assets/ are searched for built-in names; a sound folder lists its own files.

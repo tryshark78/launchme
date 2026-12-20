@@ -466,11 +466,9 @@ float Renderer::drawModBadges(const std::vector<std::wstring>& badges, float x, 
     for (const auto& label : badges) {
         const bool is_aurelia = label == L"Aurelia";
         const bool is_hdr = label == L"HDR";
-        const bool is_anticheat = label.starts_with(L"Anti-Cheat:");
-        const bool ac_blocked = is_anticheat && (label.find(L"Zablokowany") != std::wstring::npos ||
-                                                 label.find(L"Denied") != std::wstring::npos ||
-                                                 label.find(L"Nie działa") != std::wstring::npos ||
-                                                 label.find(L"Broken") != std::wstring::npos);
+        const bool is_anticheat = label.starts_with(tr(L"Anti-Cheat: "));
+        const bool ac_blocked = is_anticheat && (label.find(tr(L"Zablokowany")) != std::wstring::npos ||
+                                                 label.find(tr(L"Nie działa")) != std::wstring::npos);
         const float dot_extra = is_aurelia ? std::round(height * 0.42f) : 0.0f;
         const float text_w = std::ceil(textAdvance(label, font));
         const float w = text_w + height + dot_extra;

@@ -2,8 +2,8 @@
 // Every LaunchOptions field as data, so the settings UI ("Wine / Proton" accordion) and the JSON
 // store iterate one table instead of knowing the fields: id (the JSON key), section, type, Polish
 // and English text, the exact variables or flags it sets, choices and limits, and a typed get/set
-// through canonical text. Texts exist in Polish and English only (as Tarot's): text() picks by
-// i18n::english(); they are not tr() keys. Portable.
+// through canonical text. text() looks up the Polish label and keeps the embedded English fallback.
+// IDs and variables are never translated.
 #include "launch_options.hpp"
 
 #include <cstdint>
@@ -18,7 +18,7 @@ struct Text {
     const wchar_t* polish;
     const wchar_t* english;
 };
-// The active language's text (English for every language but Polish).
+// The active language's text (English fallback).
 const wchar_t* text(const Text& value);
 
 enum class Section { runner, proton, extras, nvidia, mesa, wrappers, gamescope, game };

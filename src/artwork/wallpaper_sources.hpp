@@ -13,6 +13,9 @@
 //                      and its own projects, on this PC: played from where they are, never copied.
 // Pictures are kept scaled to cover 2560×1440 (JPEG); videos as they come, in <config>\wallpapers.
 namespace wallpaper_sources {
+std::filesystem::path projectMedia(const std::filesystem::path& path, bool& video);
+// Full local picker, including scenes and web projects. Asset URLs are project.json paths.
+GridPage installedProjects(const std::vector<std::filesystem::path>& libraries, const std::filesystem::path& engine);
 bool own(ArtworkProvider provider);
 bool video(ArtworkProvider provider);
 // An empty query: the source's best or newest (Wallhaven's toplist, Danbooru's scenery, MotionBGs' 4K list,

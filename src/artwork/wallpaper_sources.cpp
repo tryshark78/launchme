@@ -313,6 +313,24 @@ void removeOthers(const std::filesystem::path& folder, const std::filesystem::pa
 }
 }
 
+std::filesystem::path projectMedia(const std::filesystem::path& path, bool& video) {
+    video = false;
+    if (path.filename() != L"project.json") return {};
+    auto project = json::parse(file_io::readTextWithoutBom(path, 1024 * 1024), 1024 * 1024);
+    if (!project || ascii_text::equalIgnoreCase(field(&*project, "contentrating"), "mature")) return {};
+    video = ascii_text::equalIgnoreCase(field(&*project, "type"), "video");
+    auto media = insideItem(path.parent_path(), field(&*project, video ? "file" : "preview"));
+    if (!video) {
+        const auto type = field(&*project, "type");
+        if (!ascii_text::equalIgnoreCase(type, "scene") && !ascii_text::equalIgnoreCase(type, "web")) return {};
+        if (insideItem(path.parent_path(), field(&*project, "file")).empty()) return {};
+        if (!file_io::isFile(media)) media = path.parent_path() / L"preview.jpg";
+        if (!file_io::isFile(media)) return path;
+    }
+    if ((video && !videoFile(media)) || !file_io::isFile(media)) return {};
+    return media;
+}
+
 bool own(ArtworkProvider provider) {
     return provider == ArtworkProvider::wallhaven || provider == ArtworkProvider::danbooru || provider == ArtworkProvider::motionbgs ||
            provider == ArtworkProvider::steam_backgrounds || provider == ArtworkProvider::wallpaper_engine;
@@ -321,7 +339,8 @@ bool video(ArtworkProvider provider) {
     return provider == ArtworkProvider::motionbgs || provider == ArtworkProvider::steam_backgrounds || provider == ArtworkProvider::wallpaper_engine;
 }
 
-GridPage wallpaperEngine(const std::wstring& query, int page, const std::vector<std::filesystem::path>& libraries) {
+static GridPage scanEngine(const std::wstring& query, int page, const std::vector<std::filesystem::path>& libraries,
+                           bool projects, const std::filesystem::path& engine = {}) {
     GridPage out;
     out.provider = ArtworkProvider::wallpaper_engine;
     struct Found { std::wstring title; GridAsset asset; };
@@ -329,48 +348,65 @@ GridPage wallpaperEngine(const std::wstring& query, int page, const std::vector<
     std::set<std::wstring> seen;
     bool installed = false;
     const auto filter = unicode_text::lower(trimmed(query));
+    std::set<std::filesystem::path> folders;
     for (const auto& library : libraries) {
-        // Workshop subscriptions, and the player's own projects in Wallpaper Engine's folder.
         const auto steamapps = library / L"steamapps";
-        for (const auto& folder : {steamapps / L"workshop" / L"content" / L"431960", steamapps / L"common" / L"wallpaper_engine" / L"projects" / L"myprojects"}) {
-            std::error_code ec;
-            if (!std::filesystem::is_directory(folder, ec)) continue;
-            installed = true;
-            size_t items = 0;
-            for (std::filesystem::directory_iterator it(folder, ec), end; !ec && it != end && items < 10000; it.increment(ec), ++items) {
-                std::error_code entry;
-                if (!it->is_directory(entry)) continue;
-                const auto item = it->path();
-                const auto text = file_io::readTextWithoutBom(item / L"project.json", 1024 * 1024);
-                const auto project = text.empty() ? std::nullopt : json::parse(text, 1024 * 1024);
-                if (!project || project->type != json::Value::Type::object) continue;
-                // Videos only: scenes and web wallpapers need Wallpaper Engine itself to run.
-                if (!ascii_text::equalIgnoreCase(field(&*project, "type"), "video")) continue;
-                // Like the other sources: nothing marked for adults.
-                if (ascii_text::equalIgnoreCase(field(&*project, "contentrating"), "mature")) continue;
-                const auto file = insideItem(item, field(&*project, "file"));
-                if (file.empty() || !videoFile(file) || !file_io::isFile(file)) continue;
-                const auto key = unicode_text::lower(file.lexically_normal().wstring());
-                if (!seen.insert(key).second) continue; // A library listed twice.
-                auto title = trimmed(wide(field(&*project, "title")));
-                if (title.empty()) title = item.filename().wstring();
-                if (!filter.empty() && unicode_text::lower(title).find(filter) == std::wstring::npos) continue;
-                GridAsset asset;
-                asset.url = file.wstring();
-                asset.preview = asset.url; // Played from where it is, before and after it is chosen.
-                if (const auto picture = insideItem(item, field(&*project, "preview")); !picture.empty() && file_io::isFile(picture))
-                    asset.thumbnail = picture.wstring();
-                asset.id = assetId(ArtworkProvider::wallpaper_engine, key);
-                asset.author = L"Wallpaper Engine · " + title;
-                asset.width = 1920; asset.height = 1080;
-                found.push_back({std::move(title), std::move(asset)});
-            }
+        folders.insert(steamapps / L"workshop/content/431960");
+        folders.insert(steamapps / L"common/wallpaper_engine/projects/myprojects");
+        if (projects) folders.insert(steamapps / L"common/wallpaper_engine/projects/defaultprojects");
+    }
+    if (projects && engine.is_absolute()) {
+        folders.insert(engine.parent_path() / L"projects/defaultprojects");
+        folders.insert(engine.parent_path() / L"projects/myprojects");
+    }
+    for (const auto& folder : folders) {
+        std::error_code ec;
+        if (!std::filesystem::is_directory(folder, ec)) continue;
+        installed = true;
+        size_t items = 0;
+        for (std::filesystem::directory_iterator it(folder, ec), end; !ec && it != end && items < 10000; it.increment(ec), ++items) {
+            std::error_code entry;
+            if (!it->is_directory(entry)) continue;
+            const auto item = it->path();
+            const auto text = file_io::readTextWithoutBom(item / L"project.json", 1024 * 1024);
+            const auto project = text.empty() ? std::nullopt : json::parse(text, 1024 * 1024);
+            if (!project || project->type != json::Value::Type::object) continue;
+            const auto type = field(&*project, "type");
+            const bool video = ascii_text::equalIgnoreCase(type, "video");
+            if (!video && (!projects || (!ascii_text::equalIgnoreCase(type, "scene") &&
+                                         !ascii_text::equalIgnoreCase(type, "web")))) continue;
+            // Like the other sources: nothing marked for adults.
+            if (ascii_text::equalIgnoreCase(field(&*project, "contentrating"), "mature")) continue;
+            const auto media = insideItem(item, field(&*project, "file"));
+            if (media.empty() || (video && (!videoFile(media) || !file_io::isFile(media)))) continue;
+            if (!video && !file_io::isFile(media) && !file_io::isFile(item / L"scene.pkg")) continue;
+            auto file = projects ? item / L"project.json" : media;
+            file.make_preferred();
+            const auto key = unicode_text::lower(file.lexically_normal().wstring());
+            if (!seen.insert(key).second) continue; // A library listed twice.
+            auto title = trimmed(wide(field(&*project, "title")));
+            if (title.empty()) title = item.filename().wstring();
+            if (!filter.empty() && unicode_text::lower(title).find(filter) == std::wstring::npos) continue;
+            GridAsset asset;
+            asset.url = file.wstring();
+            asset.preview = asset.url; // Played from where it is, before and after it is chosen.
+            if (const auto picture = insideItem(item, field(&*project, "preview")); !picture.empty() && file_io::isFile(picture))
+                asset.thumbnail = picture.wstring();
+            asset.id = assetId(ArtworkProvider::wallpaper_engine, key);
+            asset.author = L"Wallpaper Engine · " + title;
+            if (projects) asset.title = title;
+            asset.width = 1920; asset.height = 1080;
+            found.push_back({std::move(title), std::move(asset)});
         }
     }
     std::sort(found.begin(), found.end(), [](const Found& a, const Found& b) {
         const int order = unicode_text::compareNatural(a.title, b.title);
         return order != 0 ? order < 0 : a.asset.url < b.asset.url;
     });
+    if (projects) {
+        for (auto& entry : found) out.assets.push_back(std::move(entry.asset));
+        return out;
+    }
     const size_t from = static_cast<size_t>(std::max(0, page)) * grid_page_size;
     for (size_t i = from; i < found.size() && i < from + grid_page_size; ++i) out.assets.push_back(std::move(found[i].asset));
     out.more = found.size() > from + grid_page_size;
@@ -378,6 +414,14 @@ GridPage wallpaperEngine(const std::wstring& query, int page, const std::vector<
         out.error = !installed ? tr(L"Nie znaleziono Wallpaper Engine ani jego subskrypcji w bibliotekach Steam.") :
                     !filter.empty() ? tr(L"Brak tapet dla tego hasła.") : tr(L"Brak tapet wideo z Wallpaper Engine (sceny i strony nie są obsługiwane).");
     return out;
+}
+
+GridPage installedProjects(const std::vector<std::filesystem::path>& libraries, const std::filesystem::path& engine) {
+    return scanEngine({}, 0, libraries, true, engine);
+}
+
+GridPage wallpaperEngine(const std::wstring& query, int page, const std::vector<std::filesystem::path>& libraries) {
+    return scanEngine(query, page, libraries, false);
 }
 
 GridPage browse(ArtworkProvider provider, const std::wstring& query, int page, const ArtworkHttp& get) {

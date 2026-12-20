@@ -10,6 +10,7 @@
 // (companion_costumes.hpp). Points and cards live in companion_affinity.txt, written on a worker in
 // order. Who she talks with (name, gender) comes from Settings and what she learnt (companionPerson).
 #include "launcher.hpp"
+#include "../app/companion_labels_ru.hpp"
 #include "../platform/unix_time.hpp"
 #include "../net/companion_person.hpp"
 #include "../platform/atomic_file.hpp"
@@ -458,7 +459,7 @@ int Launcher::companionCostume(companion::Look look) const {
 
 std::wstring Launcher::companionCostumeName(const companion::costumes::Costume& costume) const {
     if (costume.slot == 0) return tr(L"Podstawowy");
-    auto name = companion::costumes::name(costume, english());
+    auto name = companion::ru::label(companion::costumes::name(costume, english()));
     return name.empty() ? std::wstring(tr(L"Strój ")) + std::to_wstring(costume.level) : name;
 }
 

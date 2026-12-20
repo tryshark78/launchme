@@ -343,7 +343,11 @@ void Launcher::controller(const PadReading& reading) {
     }
 #endif
     pad_key_echo_.pad(reading.connected, reading.buttons, reading.x, reading.y, reading.left_trigger, polled);
-    if (pollScreenshotPad(reading)) { controller_buttons_ = reading.buttons; return; }
+    if (pollScreenshotPad(reading)) {
+        pad_guide_.swallow(reading.buttons & pad_guide); // Guide + RB must not return home on release.
+        controller_buttons_ = reading.buttons;
+        return;
+    }
     const PadReading state = padCursor(reading); // Tryb TV's pad cursor takes the sticks and triggers it uses.
     const bool held_direction = state.connected && ((state.buttons & (XINPUT_GAMEPAD_DPAD_UP | XINPUT_GAMEPAD_DPAD_DOWN | XINPUT_GAMEPAD_DPAD_LEFT |
         XINPUT_GAMEPAD_DPAD_RIGHT)) || std::abs(static_cast<int>(state.x)) > 16000 || std::abs(static_cast<int>(state.y)) > 16000);
@@ -470,13 +474,13 @@ void Launcher::controllerInput(const PadReading& state) {
         if (!settings_.guide_overlay || !settings_.guide_menu) {
             // No game in play: Guide is the way home from wherever a pad user ended up (a store's
             // sign-in page in the browser, a client window, Explorer from "Otwórz folder").
-            // While a game runs it stays the game's (or Steam's) without the experimental overlay.
-            if (settings_.guide_menu && !anyActiveSession() && !pending_launch_) {
+            // For a game launched here remember the exact window for the return trip.
+            if (settings_.guide_menu && !pending_launch_) {
                 const auto guide = pad_guide_.update(buttons & pad_guide, now);
                 pad_start_.swallow(buttons & XINPUT_GAMEPAD_START);
                 controllerNavigate(0); controller_input_.stopRumble();
                 controller_buttons_ = buttons; controller_direction_ = 0;
-                if (guide == HoldGesture::Event::press) bringToFront();
+                if (guide == HoldGesture::Event::press) controllerHome();
                 return;
             }
             swallow(); return;

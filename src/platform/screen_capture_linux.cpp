@@ -1,3 +1,4 @@
+#include "../i18n/i18n.hpp"
 #include "screen_capture.hpp"
 #include "../library/xdg_paths.hpp"
 #include "system.hpp"
@@ -243,7 +244,7 @@ Result capture(const Request&) {
     }
 
     Result fail;
-    fail.error = L"Could not capture the screen on this session.";
+    fail.error = tr(L"Nie można przechwycić ekranu w tej sesji.");
     return fail;
 }
 

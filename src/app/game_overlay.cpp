@@ -33,6 +33,9 @@ RECT monitorRect(HWND window) {
 
 GameOverlayBackend::GameOverlayBackend() {
     valid = windowMatches;
+#ifdef _WIN32
+    request_close = [](HWND window) { return PostMessageW(window, WM_CLOSE, 0, 0) != FALSE; };
+#endif
     foreground = GetForegroundWindow;
     // Guide opened with a pad: the pad is no input that lets Windows hand over the foreground, and a game
     // left in front keeps the pad (Steam Input routes it to the window in front). Taken as the launcher's

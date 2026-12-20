@@ -31,12 +31,14 @@ Table build(std::span<const Entry> entries) {
 }
 const Table& table(Language language) {
     static const Table english = build(englishEntries()), portuguese = build(portugueseEntries()),
-                       spanish = build(spanishEntries()), german = build(germanEntries()), french = build(frenchEntries());
+                       spanish = build(spanishEntries()), german = build(germanEntries()), french = build(frenchEntries()),
+                       russian = build(russianEntries());
     switch (language) {
     case Language::pt_br: return portuguese;
     case Language::es: return spanish;
     case Language::de: return german;
     case Language::fr: return french;
+    case Language::ru: return russian;
     default: return english;
     }
 }
@@ -60,6 +62,7 @@ Language systemLanguage() {
     case LANG_SPANISH: return Language::es;
     case LANG_GERMAN: return Language::de;
     case LANG_FRENCH: return Language::fr;
+    case LANG_RUSSIAN: return Language::ru;
     default: return Language::en;
     }
 #else
@@ -73,6 +76,7 @@ Language systemLanguage() {
         if (code.starts_with("es")) return Language::es;
         if (code.starts_with("de")) return Language::de;
         if (code.starts_with("fr")) return Language::fr;
+        if (code.starts_with("ru")) return Language::ru;
         return Language::en;
     }
     return Language::en;
@@ -88,6 +92,7 @@ const wchar_t* localeName() {
     case Language::es: return L"es-ES";
     case Language::de: return L"de-DE";
     case Language::fr: return L"fr-FR";
+    case Language::ru: return L"ru-RU";
     default: return L"pl-PL";
     }
 }
@@ -98,6 +103,7 @@ const wchar_t* steamLanguage() {
     case Language::es: return L"spanish";
     case Language::de: return L"german";
     case Language::fr: return L"french";
+    case Language::ru: return L"russian";
     default: return L"polish";
     }
 }
@@ -108,9 +114,16 @@ const wchar_t* translate(const wchar_t* polish, Language language) {
     return found ? found : polish;
 }
 
+const wchar_t* countForm(size_t n, const wchar_t* one, const wchar_t* few, const wchar_t* many) {
+    const auto lang = language();
+    const bool singular = n == 1 || (lang == Language::ru && n % 10 == 1 && n % 100 != 11);
+    const bool small = n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14);
+    return translate(singular ? one : small ? few : many, lang);
+}
+
 bool matches(std::wstring_view text, const wchar_t* polish) {
     if (text == polish) return true;
-    for (const auto language : {Language::en, Language::pt_br, Language::es, Language::de, Language::fr})
+    for (const auto language : {Language::en, Language::pt_br, Language::es, Language::de, Language::fr, Language::ru})
         if (text == translate(polish, language)) return true;
     return false;
 }

@@ -47,7 +47,8 @@ void Renderer::drawKeyboard() {
             switch (key.kind) {
             case osk::Kind::character: label = std::wstring(1, osk::typed(*state, key.character)); break;
             case osk::Kind::shift: label = L"⇧"; break;
-            case osk::Kind::layer: label = state->symbols ? L"abc" : L"?123"; break;
+            case osk::Kind::layer: label = state->symbols ? (state->russian && !state->latin ? L"АБВ" : L"abc") : L"?123"; break;
+            case osk::Kind::alphabet: label = state->latin ? L"РУС" : L"ABC"; break;
             case osk::Kind::space: label = tr(L"Spacja"); break;
             case osk::Kind::backspace: label = L"⌫"; break;
             case osk::Kind::done: label = tr(L"Gotowe"); break;

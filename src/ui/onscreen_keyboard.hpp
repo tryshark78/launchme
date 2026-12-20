@@ -11,11 +11,11 @@
 #include <vector>
 
 namespace osk {
-enum class Kind { character, shift, layer, space, backspace, done };
+enum class Kind { character, shift, layer, alphabet, space, backspace, done };
 struct Key {
     Kind kind = Kind::character;
     wchar_t character = 0;
-    int units = 1; // Width in key units; every row is `columns` units wide.
+    int units = 1; // Width in key units.
 };
 inline constexpr int columns = 11, rows = 4;
 
@@ -23,6 +23,9 @@ struct State {
     bool open = false;
     bool shift = false;   // One letter in upper case (one-shot), as on console keyboards.
     bool symbols = false; // Digits, Polish letters and punctuation.
+    bool russian = false; // Offer both alphabets in the Russian UI.
+    bool latin = false;
+    bool cyrillic() const { return russian && !latin && !symbols; }
     int row = 1, key = 0;
     float column = 0;     // Unit column the focus aims at when moving between rows of other widths.
 };
@@ -34,6 +37,20 @@ inline std::vector<Key> row(const State& state, int index) {
         return keys;
     };
     std::vector<Key> keys;
+    // Twelve keys fit the full ЙЦУКЕН row, including ъ. Keep the panel the same size.
+    if (state.cyrillic()) {
+        switch (index) {
+        case 0: return characters(L"йцукенгшщзхъ");
+        case 1:
+            keys = characters(L"фывапролджэ");
+            keys.push_back({Kind::backspace});
+            return keys;
+        case 2:
+            keys = characters(L"ячсмитьбюё.");
+            keys.insert(keys.begin(), Key{Kind::shift});
+            return keys;
+        }
+    }
     switch (index) {
     case 0:
         keys = characters(state.symbols ? L"1234567890" : L"qwertyuiop");
@@ -44,7 +61,12 @@ inline std::vector<Key> row(const State& state, int index) {
         keys.push_back({Kind::shift, 0, 1});
         for (const auto& key : characters(state.symbols ? L"@#&_+=()!\"" : L"zxcvbnm,.?")) keys.push_back(key);
         break;
-    default: keys = {{Kind::layer, 0, 2}, {Kind::space, L' ', 6}, {Kind::done, 0, 3}}; break;
+    default:
+        keys.push_back({Kind::layer, 0, 2});
+        if (state.russian) keys.push_back({Kind::alphabet, 0, 2});
+        keys.push_back({Kind::space, L' ', state.russian ? (state.cyrillic() ? 5 : 4) : 6});
+        keys.push_back({Kind::done, 0, 3});
+        break;
     }
     return keys;
 }
@@ -66,6 +88,8 @@ inline Key focused(const State& state) {
 inline wchar_t typed(const State& state, wchar_t character) {
     if (!state.shift) return character;
     if (character >= L'a' && character <= L'z') return static_cast<wchar_t>(character - L'a' + L'A');
+    if (character >= L'а' && character <= L'я') return static_cast<wchar_t>(character - L'а' + L'А');
+    if (character == L'ё') return L'Ё';
     // towupper in the "C" locale leaves letters outside ASCII as they are.
     constexpr std::wstring_view lower = L"ąćęłńóśźż", upper = L"ĄĆĘŁŃÓŚŹŻ";
     const auto found = lower.find(character);
@@ -102,9 +126,10 @@ inline bool move(State& state, int dx, int dy) {
     state.row = next; state.key = best; state.column = column;
     return true;
 }
-inline void open(State& state) {
+inline void open(State& state, bool russian = false) {
     state = {};
     state.open = true;
+    state.russian = russian;
     focus(state, 1, 0); // On "a": the middle of the letters.
 }
 
@@ -126,7 +151,7 @@ struct Layout {
     settings_ui::Rect key(const State& state, int row_index, int index, float progress = 1) const {
         const auto keys = row(state, row_index);
         const auto p = panel(progress);
-        const float unit = key_width + gap;
+        const float unit = (key_width + gap) * columns / (state.cyrillic() ? 12 : columns);
         const float left = p.left + padding + keyStart(keys, index) * unit;
         const float top = p.top + padding + preview + row_index * (key_height + gap);
         return {left, top, left + keys[static_cast<size_t>(index)].units * unit - gap, top + key_height};

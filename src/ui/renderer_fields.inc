@@ -114,6 +114,7 @@
     float glassBlur(float blur) const { return blur * (0.6f + 0.8f * glass_level_); }
     float glassTint() const { return std::lerp(0.92f, 0.44f, glass_level_); } // A touch clearer: frostier glass.
     std::wstring font_family_ = L"SST";
+    i18n::Language font_language_ = i18n::Language::pl;
     TextLayoutCache text_layouts_;
     // TextLayoutCache variants: textAdvance's unwrapped measure, textLine (+1 + alignment override),
     // desktopCenteredText and the desktop icon glyphs; 0 is text()'s plain layout.

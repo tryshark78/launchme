@@ -133,6 +133,14 @@ int dates() {
     if (parseDate(L"Coming soon").known() || parseDate(L"TBA").known() || parseDate(L"").known() || parseDate(L"30 Feb 2021") != Date{2021, 2, 0}) return 13;
     if (dateFromUnix(1303171200) != Date{2011, 4, 19} || dateFromUnix(1303171200000ull) != Date{2011, 4, 19} || dateFromUnix(0).known()) return 14;
     if (Date{1998, 11, 8}.iso() != L"1998-11-08" || Date{1998, 11, 0}.iso() != L"1998-11" || Date{1998, 0, 0}.iso() != L"1998" || !Date{}.iso().empty()) return 15;
+    for (int month = 1; month <= 12; ++month) {
+        for (const int day : {0, 16}) {
+            const Date date{2004, month, day};
+            if (parseDate(dateLabel(date, i18n::Language::ru)) != date) return 19;
+        }
+    }
+    if (releaseLabel(L"Nov 16, 2004", i18n::Language::ru) != L"16 ноября 2004" ||
+        genreLabel(L"Adventure", i18n::Language::ru) != L"Приключения") return 19;
     // Labels for people read back as the same date.
     for (const auto english : {false, true})
         for (const Date date : {Date{1998, 11, 8}, Date{2019, 9, 3}, Date{2004, 5, 0}, Date{2010, 0, 0}})

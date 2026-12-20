@@ -137,6 +137,53 @@ public:
     static int modalLayers(HWND window);
     static int language(HWND window);
     static int customGames(HWND window);
+    static int launchOptionSwitches(Launcher& app, const std::function<bool(const wchar_t*)>& capture);
+    static int deepseekSettings(HWND window) {
+        Launcher app;
+        app.hwnd_ = window;
+        if (!app.renderer_.initialize(window)) return 600;
+        i18n::setLanguage(i18n::Language::ru);
+        app.settings_.companion = true;
+        app.companion_.probe = [] { return companion::Probe{}; };
+        app.openSettings();
+        auto& state = app.settings_state_;
+        state.selectCategory(static_cast<int>(settings_ui::Category::companion));
+        app.buildSettingsRows();
+        const auto& rows = app.settings_rows_;
+        const auto tile = std::find_if(rows.begin(), rows.end(), [](const auto& r) {
+            return r.control == settings_ui::Control::page && r.page == settings_ui::Page::companion_model;
+        });
+        if (tile == rows.end()) return 601;
+        state.enter(static_cast<int>(rows.size()));
+        state.selected[state.category] = static_cast<int>(tile - rows.begin());
+        app.settingsActivate();
+        if (rows.empty() || rows[0].id != settings_ui::Id::companion_provider) return 602;
+        app.settingsActivate();
+        state.choice = static_cast<int>(companion::Provider::deepseek);
+        app.settingsActivate();
+        if (rows.size() < 3 || rows[0].value != L"DeepSeek" || rows[1].choices.size() != 2 ||
+            rows[2].id != settings_ui::Id::companion_token || app.companionAccess().model != "deepseek-flash") return 603;
+        wchar_t folder[4096]{};
+        const auto n = GetEnvironmentVariableW(L"LAUNCHME_UI_CAPTURE_DIR", folder, 4096);
+        if (n && n < 4096 && !app.renderer_.captureForTest(std::filesystem::path(folder) / L"deepseek.png", [&] { app.paint(); })) return 604;
+        state.selected[state.category] = 1;
+        app.settingsActivate();
+        state.choice = 1;
+        app.settingsActivate();
+        return app.companionAccess().model == "deepseek-v4-pro" ? 0 : 605;
+    }
+    static int launchOptionCapture(HWND window) {
+        Launcher app;
+        app.hwnd_ = window;
+        if (!app.renderer_.initialize(window)) return 600;
+        i18n::setLanguage(i18n::Language::ru);
+        return launchOptionSwitches(app, [&](const wchar_t* name) {
+            wchar_t folder[4096]{};
+            const auto count = GetEnvironmentVariableW(L"LAUNCHME_UI_CAPTURE_DIR", folder, 4096);
+            if (!count || count >= 4096) return true;
+            return app.renderer_.captureForTest(std::filesystem::path(folder) / name, [&] { app.paint(); });
+        });
+    }
     static int emulationSettings(HWND window);
     static int manualGames(HWND window); // manual_games_ui_cases.hpp
     static int launchScripts(HWND window); // launch_scripts_ui_cases.hpp
@@ -187,7 +234,7 @@ public:
     static int studioTiles(HWND window); // studio_tiles_ui_cases.hpp
     static int updates(HWND window);
     static int gameLengths(HWND window);
-    static int companionChat(HWND window);
+    static int companionChat(HWND window, bool russian);
     static int companionSocialDynamics(HWND window);
     static int companionSemanticMemory(HWND window);
     static int companionAppearance(HWND window);
@@ -2343,9 +2390,10 @@ int LauncherUiTest::language(HWND window) {
         app.buildSettingsRows();
         const auto row = std::find_if(app.settings_rows_.begin(), app.settings_rows_.end(),
             [](const settings_ui::Row& item) { return item.id == settings_ui::Id::language; });
-        if (row == app.settings_rows_.end() || row->choices.size() != 7 || row->choices[1].label != L"Polski" ||
+        if (row == app.settings_rows_.end() || row->choices.size() != 8 || row->choices[1].label != L"Polski" ||
             row->choices[2].label != L"English" || row->choices[3].label != L"Portugu\u00eas (Brasil)" || row->choices[4].label != L"Espa\u00f1ol" ||
-            row->choices[5].label != L"Deutsch" || row->choices[6].label != L"Fran\u00e7ais") return false;
+            row->choices[5].label != L"Deutsch" || row->choices[6].label != L"Fran\u00e7ais" ||
+            row->choices[7].label != L"Русский") return false;
         app.settings_state_.enter(static_cast<int>(app.settings_rows_.size()));
         app.settings_state_.selected[app.settings_state_.category] = static_cast<int>(row - app.settings_rows_.begin());
         app.settingsActivate(); // Opens the picker.
@@ -2440,17 +2488,34 @@ int LauncherUiTest::language(HWND window) {
     app.openDevices(devices::Panel::controllers); app.pollDevices();
     if (!capture(L"controllers-english.png")) return 521;
     app.back();
-    // Portuguese (Brazil) and Spanish: the same rows, the home's labels and Details in each.
-    for (const auto& [option, language, tag] : {std::tuple{3, i18n::Language::pt_br, L"portuguese"}, std::tuple{4, i18n::Language::es, L"spanish"}}) {
+    // Check the same rows, home labels and Details after each language change.
+    for (const auto& [option, language, tag] : {std::tuple{3, i18n::Language::pt_br, L"portuguese"}, std::tuple{4, i18n::Language::es, L"spanish"},
+                                               std::tuple{5, i18n::Language::de, L"german"}, std::tuple{6, i18n::Language::fr, L"french"},
+                                               std::tuple{7, i18n::Language::ru, L"russian"}}) {
         if (!choose(option) || i18n::language() != language) return 530;
         const auto* row = english_row(settings_ui::Id::language);
         if (!row || row->title != i18n::translate(L"Język", language) || row->title == L"Language" ||
             stand_in() != i18n::translate(L"Ładowanie nazwy…", language) ||
             app.actionLabel(app.installed_library_[0]) != i18n::translate(L"Graj", language)) return 531;
         if (!capture((L"settings-" + std::wstring(tag) + L"-system.png").c_str())) return 532;
+        if (language == i18n::Language::ru) {
+            app.saveSettings();
+            if (row->value != L"Русский" || loadAppSettings().language != AppSettings::LanguageChoice::ru) return 535;
+            app.settingsActivate();
+            if (!app.settings_state_.editing || !capture(L"settings-russian-language.png")) return 536;
+            app.back();
+            app.desktop_mode_ = true;
+            if (!capture(L"settings-russian-desktop.png")) return 537;
+            app.desktop_mode_ = false;
+        }
         app.settings_state_.options = false;
         app.back(); app.focusCard(0); settle();
         if (!capture((L"home-" + std::wstring(tag) + L".png").c_str())) return 533;
+        if (language == i18n::Language::ru) {
+            app.openContextMenu(); app.menu_progress_ = 1;
+            if (!app.menuOpen() || !capture(L"home-russian-menu.png")) return 538;
+            app.dismissMenu(); app.menu_progress_ = 0;
+        }
         app.openDetails(app.cards_[0].game);
         if (!capture((L"details-" + std::wstring(tag) + L".png").c_str())) return 534;
         app.back();
@@ -2540,7 +2605,7 @@ int main(int argc, char** argv) {
     // LAUNCHME_UI_TEST_SIZE=1280x800: captures at another window size (a handheld's screen); by hand only.
     if (wchar_t size[32]{}; GetEnvironmentVariableW(L"LAUNCHME_UI_TEST_SIZE", size, 32) && size[0]) {
         int w = 0, h = 0;
-        if (swscanf_s(size, L"%dx%d", &w, &h) == 2 && w >= 640 && h >= 400 && w <= 7680 && h <= 4320) { width = w; height = h; }
+        if (swscanf_s(size, L"%dx%d", &w, &h) == 2 && w >= 390 && h >= 400 && w <= 7680 && h <= 4320) { width = w; height = h; }
     }
     const auto window = CreateWindowW(type.lpszClassName, L"Test", WS_POPUP, 0, 0, width, height,
                                       nullptr, nullptr, type.hInstance, nullptr);
@@ -2571,7 +2636,7 @@ int main(int argc, char** argv) {
         else std::cout << "Glance: shortcut-only entry, pad, navigation, async sources, settings and hints passed\n";
         return code;
     }
-    if (argc == 2 && (std::string_view(argv[1]) == "--companion-social" || std::string_view(argv[1]) == "--companion-semantic" || std::string_view(argv[1]) == "--companion" || std::string_view(argv[1]) == "--companion-appearance" || std::string_view(argv[1]) == "--companion-reply-length" || std::string_view(argv[1]) == "--companion-links" || std::string_view(argv[1]) == "--companion-paste" || std::string_view(argv[1]) == "--companion-remote")) {
+    if (argc == 2 && (std::string_view(argv[1]) == "--companion-social" || std::string_view(argv[1]) == "--companion-semantic" || std::string_view(argv[1]) == "--companion" || std::string_view(argv[1]) == "--companion-ru" || std::string_view(argv[1]) == "--companion-appearance" || std::string_view(argv[1]) == "--companion-reply-length" || std::string_view(argv[1]) == "--companion-links" || std::string_view(argv[1]) == "--companion-paste" || std::string_view(argv[1]) == "--companion-remote")) {
         std::filesystem::create_directories(root);
         const auto code = window ? (std::string_view(argv[1]) == "--companion-social" ? LauncherUiTest::companionSocialDynamics(window) :
             std::string_view(argv[1]) == "--companion-semantic" ? LauncherUiTest::companionSemanticMemory(window) :
@@ -2579,7 +2644,7 @@ int main(int argc, char** argv) {
             std::string_view(argv[1]) == "--companion-remote" ? LauncherUiTest::companionRemote(window) :
             std::string_view(argv[1]) == "--companion-links" ? LauncherUiTest::companionLinks(window) :
             std::string_view(argv[1]) == "--companion-reply-length" ? LauncherUiTest::companionReplyLength(window) :
-            std::string_view(argv[1]) == "--companion-appearance" ? LauncherUiTest::companionAppearance(window) : LauncherUiTest::companionChat(window)) : 99;
+            std::string_view(argv[1]) == "--companion-appearance" ? LauncherUiTest::companionAppearance(window) : LauncherUiTest::companionChat(window, std::string_view(argv[1]) == "--companion-ru")) : 99;
         if (window) DestroyWindow(window);
         CoUninitialize();
         if (code) std::cerr << "Companion regression failed at checkpoint " << code << '\n';
@@ -2819,6 +2884,15 @@ int main(int argc, char** argv) {
         else std::cout << "File picker, colour editor and glow settings passed\n";
         return code;
     }
+    if (argc == 2 && std::string_view(argv[1]) == "--language") {
+        std::filesystem::create_directories(root);
+        auto code = window ? LauncherUiTest::language(window) : 99;
+        if (!code) code = LauncherUiTest::onscreenKeyboard(window);
+        if (window) DestroyWindow(window);
+        CoUninitialize();
+        if (code) std::cerr << "Language regression at checkpoint " << code << '\n';
+        return code;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--recent-sessions") {
         std::filesystem::create_directories(root);
         auto code = window ? LauncherUiTest::recentSessions(window) : 99;
@@ -2898,6 +2972,22 @@ int main(int argc, char** argv) {
         CoUninitialize();
         if (code) std::cerr << "Launch scripts regression: " << code << '\n';
         else std::cout << "Launch scripts: tabs, test, save, before/after the game passed\n";
+        return code;
+    }
+    if (argc == 2 && std::string_view(argv[1]) == "--deepseek") {
+        std::filesystem::create_directories(root);
+        const auto code = window ? LauncherUiTest::deepseekSettings(window) : 99;
+        if (window) DestroyWindow(window);
+        CoUninitialize();
+        return code;
+    }
+    if (argc == 2 && (std::string_view(argv[1]) == "--custom-games" || std::string_view(argv[1]) == "--launch-options")) {
+        std::filesystem::create_directories(root);
+        const auto code = !window ? 99 : std::string_view(argv[1]) == "--launch-options" ?
+            LauncherUiTest::launchOptionCapture(window) : LauncherUiTest::customGames(window);
+        if (window) DestroyWindow(window);
+        CoUninitialize();
+        if (code) std::cerr << "Custom games regression: " << code << '\n';
         return code;
     }
     if (argc == 2 && std::string_view(argv[1]) == "--manual-games") {

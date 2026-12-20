@@ -44,7 +44,9 @@ int LauncherUiTest::psfive(HWND window) {
     action.id = "psfive-action";
     library->collections.push_back(std::move(action));
     library->collections.push_back(SteamCollection{L"Ulubione", {4903, 4905, 4907, 4911, 4913}, "user-collections.favorite"});
-    for (int i = 0; i < 20; ++i) {
+    // The overflow test below needs more rows than fit even in portrait captures.
+    const int extraCount = std::max(20, static_cast<int>(app.renderer_.viewport().height / layout::MoreMenu::row_height) + 4);
+    for (int i = 0; i < extraCount; ++i) {
         SteamCollection extra{L"Kategoria " + std::to_wstring(i), {}, "psfive-extra-" + std::to_string(i)};
         for (uint32_t j = 0; j < 18; ++j) extra.app_ids.push_back(4900 + j);
         library->collections.push_back(std::move(extra));
@@ -57,6 +59,8 @@ int LauncherUiTest::psfive(HWND window) {
         app.cards_.back().game.kind != GameKind::music) return 4902;
     if (app.cards_[0].game.app_id != 4909 || app.cards_[9].game.app_id != 4900 ||
         app.cards_[10].game.last_played || app.cards_[11].game.last_played || !isGame(app.cards_[11].game)) return 4903;
+    settle();
+    if (!capture(L"psfive-no-art.png")) return 4889;
     const auto deliver = [&](const Game& game, CoverMessage::Kind kind, std::vector<uint8_t> bytes) {
         auto message = std::make_unique<CoverMessage>();
         message->key = gameKey(game); message->generation = app.jobs_->generation.load(); message->kind = kind; message->bytes = std::move(bytes);

@@ -12,6 +12,60 @@
 #endif
 
 #include <algorithm>
+#ifdef _WIN32
+#include <tlhelp32.h>
+#include <shellapi.h>
+
+namespace {
+struct ClientStatus {
+    bool steam = false, signed_in = false, xbox_window = false;
+};
+
+ClientStatus gameClientStatus() {
+    ClientStatus result;
+    DWORD current = 0;
+    if (!ProcessIdToSessionId(GetCurrentProcessId(), &current)) return result;
+    const auto steamValue = [](const wchar_t* name) {
+        DWORD value = 0, size = sizeof(value);
+        return RegGetValueW(HKEY_CURRENT_USER, L"Software\\Valve\\Steam\\ActiveProcess", name,
+                            RRF_RT_REG_DWORD, nullptr, &value, &size) == ERROR_SUCCESS ? value : 0u;
+    };
+    const DWORD steam_pid = steamValue(L"pid");
+    std::vector<DWORD> xbox;
+    HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    if (snapshot == INVALID_HANDLE_VALUE) return result;
+    PROCESSENTRY32W entry{sizeof(entry)};
+    if (Process32FirstW(snapshot, &entry)) do {
+        const bool steam = !_wcsicmp(entry.szExeFile, L"steam.exe");
+        if (!steam && _wcsicmp(entry.szExeFile, L"XboxPcApp.exe") && _wcsicmp(entry.szExeFile, L"XboxPcAppCE.exe")) continue;
+        DWORD session = 0;
+        if (!ProcessIdToSessionId(entry.th32ProcessID, &session) || current != session) continue;
+        if (steam) {
+            result.steam = true;
+            if (entry.th32ProcessID == steam_pid && steamValue(L"ActiveUser")) result.signed_in = true;
+        } else xbox.push_back(entry.th32ProcessID);
+    } while (Process32NextW(snapshot, &entry));
+    CloseHandle(snapshot);
+    if (!xbox.empty()) {
+        struct Search { const std::vector<DWORD>& ids; bool found = false; } search{xbox};
+        EnumWindows([](HWND window, LPARAM data) -> BOOL {
+            auto& target = *reinterpret_cast<Search*>(data);
+            DWORD pid = 0;
+            GetWindowThreadProcessId(window, &pid);
+            if (std::find(target.ids.begin(), target.ids.end(), pid) != target.ids.end() &&
+                IsWindowVisible(window) && !GetWindow(window, GW_OWNER) && GetWindowTextLengthW(window) &&
+                !(GetWindowLongPtrW(window, GWL_EXSTYLE) & WS_EX_TOOLWINDOW) && !IsHungAppWindow(window)) {
+                target.found = true;
+                return FALSE;
+            }
+            return TRUE;
+        }, reinterpret_cast<LPARAM>(&search));
+        result.xbox_window = search.found;
+    }
+    return result;
+}
+}
+#endif
 
 void Launcher::enterDown(bool repeated) {
     if (libraryDialogOpen()) { libraryDialogKey(VK_RETURN, repeated); return; }
@@ -192,10 +246,107 @@ void Launcher::launch() {
     launchGame(active);
 }
 
+// Only the foreground window of a game started here may be closed on a later switch.
+void Launcher::controllerHome() {
+    if (!anyActiveSession()) { bringToFront(); return; }
+    const auto front = overlay_backend_.foreground();
+    if (!front || front == hwnd_) return;
+    auto target = (overlay_backend_.read ? overlay_backend_.read() : overlay_monitor_.snapshot()).target;
+    if (!target || target->window != front || !launched_here_.contains(target->key)) {
+        target.reset();
+#ifdef _WIN32
+        DWORD pid = 0;
+        GetWindowThreadProcessId(front, &pid);
+        if (!pid || pid == GetCurrentProcessId() || GetWindow(front, GW_OWNER) ||
+            (GetWindowLongPtrW(front, GWL_EXSTYLE) & WS_EX_TOOLWINDOW) || leftByGame(front)) return;
+        for (const auto& key : launched_here_) {
+            for (const auto& process : sessionProcesses(key, trackedGame(key))) {
+                if (process.pid == pid) { target = GameWindow{front, process, key}; break; }
+            }
+            if (target) break;
+        }
+#endif
+    }
+    if (!target || !overlay_backend_.valid(*target) || overlay_backend_.foreground() != front) return;
+    const auto game = trackedGame(target->key);
+    if (game.name.empty()) return;
+    cancelGameFocus();
+    stopLaunchAnimation();
+    home_game_ = target;
+    bringToFront();
+    focusPlayedGame(target->key);
+    if (settings_.screen_transitions) {
+        startLaunchAnimation(game);
+        home_transition_ = HomeTransition::home;
+        *launch_animation_started_ -= std::chrono::milliseconds(850);
+        fadeLaunchAnimation(std::chrono::steady_clock::now());
+    }
+}
+
+bool Launcher::switchHomeGame(const Game& game, bool via_steam) {
+    if (!home_game_ || !launched_here_.contains(home_game_->key)) return false;
+    const bool resume = gameKey(game) == home_game_->key;
+    if (!resume && (!game.installed || game.preloaded ||
+                    primaryGameAction(game).kind != ActionKind::play || fileNotChosen(game))) return false;
+    if (!overlay_backend_.valid(*home_game_)) {
+        if (resume) return false; // Standard session focus can recover a recreated window.
+        showNotification(NotificationKind::error, trackedGame(home_game_->key).name, tr(L"Zamknij grę, aby kontynuować"));
+        return true;
+    }
+    next_home_game_ = game;
+    next_home_steam_ = via_steam;
+    startLaunchAnimation(resume ? game : trackedGame(home_game_->key));
+    home_transition_ = resume ? HomeTransition::resume : HomeTransition::closing;
+    if (!settings_.screen_transitions) tickHomeTransition(1.0f);
+    return true;
+}
+
+void Launcher::tickHomeTransition(float age) {
+    if (!home_game_) { stopLaunchAnimation(); return; }
+    const auto target = *home_game_;
+    if (home_transition_ == HomeTransition::resume) {
+        if (age < 0.58f) return;
+        stopLaunchAnimation();
+        if (overlay_backend_.valid(target)) {
+            audio_.stopMusic();
+            overlay_backend_.focus(target.window);
+        } else if (game_sessions_.contains(target.key)) switchToGame(trackedGame(target.key));
+        return;
+    }
+    // A close request may open a save prompt. Wait for the session monitor, never kill a process.
+    if (!game_sessions_.contains(target.key)) {
+        auto next = std::move(next_home_game_);
+        const bool steam = next_home_steam_;
+        home_game_.reset();
+        stopLaunchAnimation();
+        bringToFront();
+        launchGame(next, steam);
+        return;
+    }
+    if (age < 0.85f && settings_.screen_transitions) return;
+    if (home_transition_ == HomeTransition::closing) {
+        if (overlay_backend_.foreground() != hwnd_) { stopLaunchAnimation(); return; }
+        if (overlay_backend_.valid(target) && overlay_backend_.request_close && overlay_backend_.request_close(target.window)) {
+            home_transition_ = HomeTransition::waiting;
+            return;
+        }
+    } else if (age < 45.0f) {
+        if (age > 2.0f && emulation_intro_topmost_) {
+            leaveEmulationIntroTopmost(false);
+            if (overlay_backend_.valid(target)) overlay_backend_.focus(target.window);
+        }
+        return;
+    }
+    const auto name = launch_animation_title_;
+    stopLaunchAnimation();
+    showNotification(NotificationKind::error, name, tr(L"Zamknij grę, aby kontynuować"));
+}
+
 void Launcher::launchGame(const Game& original, bool via_steam) {
     Game active = original; active.version_group.clear();
     if (pending_launch_ || launch_script_wait_ || launchAnimationActive() || emulationIntroActive() || !isGame(active)) return;
     if (launcherTile(active)) { openLauncher(active.source_id.substr(9)); return; } // A client opens; it is not a played game.
+    if (switchHomeGame(active, via_steam)) return;
     if (switchToGame(active)) { focusPlayedGame(gameKey(active)); return; }
     // A preload: downloaded, not released yet; Steam installs it on the release day by itself.
     if (active.preloaded) {
@@ -270,6 +421,12 @@ void Launcher::launchGame(const Game& original, bool via_steam) {
 #endif
     // A Steam game another remembered account installed: Steam restarts signed in to it first.
     if (action.kind == ActionKind::play && !beginSteamAccountSwitch(active)) return;
+#ifdef _WIN32
+    waiting_clients_ = action.kind == ActionKind::play ? launchFlags(active) & launch_flag::clients : 0;
+    // Paint the fullscreen artwork before the first client can take the foreground.
+    client_poll_ = GetTickCount64() + 450;
+    client_deadline_ = clients_ready_ = 0;
+#endif
     bool started_emulation_intro = false;
     if (action.kind == ActionKind::play) {
         if (const auto intro = findEmulationIntro(active); !intro.empty())
@@ -292,6 +449,53 @@ void Launcher::launchGame(const Game& original, bool via_steam) {
 }
 
 void Launcher::finishLaunch() {
+#ifdef _WIN32
+    if (waiting_clients_) {
+        const auto now = GetTickCount64();
+        if (now < client_poll_) return;
+        client_poll_ = now + 500;
+        const auto state = gameClientStatus();
+        if (!(waiting_clients_ & launch_flag::start_steam) && (launchFlags(pending_game_) & launch_flag::start_steam) && !state.signed_in) {
+            waiting_clients_ |= launch_flag::start_steam;
+            clients_ready_ = client_deadline_ = 0;
+        }
+        const bool steam = (waiting_clients_ & launch_flag::start_steam) != 0;
+        const bool ready = steam ? state.signed_in : state.xbox_window;
+        const bool first = !client_deadline_;
+        if (first) {
+            client_deadline_ = now + 90000;
+            if (steam ? !state.steam : !state.xbox_window) {
+                const auto program = steam ? steam_executable_() : std::filesystem::path(
+                    L"shell:AppsFolder\\Microsoft.GamingApp_8wekyb3d8bbwe!Microsoft.Xbox.App");
+                if (program.empty() || reinterpret_cast<INT_PTR>(ShellExecuteW(hwnd_, L"open", program.c_str(),
+                    steam ? L"-silent" : nullptr, nullptr, SW_SHOWMINNOACTIVE)) <= 32)
+                    client_deadline_ = now;
+            }
+        }
+        // Steam's bootstrap process often restarts during an update. Wait for a live,
+        // signed-in session, then a responsive Xbox window, in that order.
+        if (!ready) clients_ready_ = 0;
+        else if (!clients_ready_) clients_ready_ = now + (first ? 500 : steam ? 3000 : 5000);
+        if (ready && now >= clients_ready_) {
+            waiting_clients_ &= ~(steam ? launch_flag::start_steam : launch_flag::start_xbox);
+            clients_ready_ = client_deadline_ = 0;
+            if (waiting_clients_) return;
+            if (launchAnimationActive()) launch_animation_started_ = std::chrono::steady_clock::now() - std::chrono::seconds(2);
+        } else {
+            if (now < client_deadline_) return;
+            waiting_clients_ = 0;
+            pending_launch_ = false;
+            stopLaunchAnimation();
+            stopEmulationIntro();
+            if (!anyActiveSession()) audio_.resumeMusic();
+            const auto key = gameKey(pending_game_);
+            if (const auto* scripts = launchScripts(key); scripts && !scripts->before.empty())
+                runLaunchScript(key, pending_game_.name, launch_scripts::Phase::exited);
+            showNotification(NotificationKind::error, tr(L"Nie udało się uruchomić klienta"), steam ? L"Steam" : L"Xbox");
+            return;
+        }
+    }
+#endif
     auto action = primaryGameAction(pending_game_);
     pending_launch_ = false;
     // "Opcje uruchamiania…": a Steam game's own options go through steam.exe -applaunch.
@@ -384,7 +588,7 @@ void Launcher::finishLaunch() {
                          {NoticeTarget::Action::launch_options, flags_key});
     } else if (action.kind == ActionKind::play) {
         // Silent Steam (and console startup intros): wait longer for the game's window so we can focus it cleanly.
-        beginGameSession(pending_game_, (action.keep_focus || emulationIntroActive()) ? silent_focus_ms : default_focus_ms, std::move(job));
+        beginGameSession(pending_game_, emulation_intro_topmost_ && launchAnimationActive() ? 120000 : (action.keep_focus || emulationIntroActive()) ? silent_focus_ms : default_focus_ms, std::move(job));
         // Clients and updates can take a while. An option whose program is missing is named.
         if (!skipped.empty())
             showNotification(NotificationKind::launch, pending_game_.name, tr(L"Uruchamianie bez: ") + skipped, 0,
@@ -405,16 +609,17 @@ void Launcher::startLaunchAnimation(const Game& game) {
     launch_animation_ending_.reset();
     launch_animation_rested_ = false;
     launch_progress_ = 0;
+    enterEmulationIntroTopmost();
+    expandEmulationIntroFullscreen();
     dismissMenu(); closeQuick(); closeFriends(); closeCategoryMenu();
     cancelEnterHold(); cancelTabHold();
-    // Its background and logo on the focused card (the picture uses them); missing ones are asked for.
-    if (selected_ < cards_.size() && gameKey(cards_[selected_].game) == launch_artwork_key_) {
-        if (const auto* art = art_.find(launch_artwork_key_)) {
-            if (art->hero) renderer_.setHero(selected_, art->hero, art->hero_tone, false, art->hero_focus);
-            if (art->logo) renderer_.setLogo(selected_, art->logo);
-        }
+    // A taskbar jump or a desktop shortcut can launch a card outside the current focus.
+    for (size_t i = 0; i < cards_.size(); ++i) {
+        if (gameKey(cards_[i].game) != launch_artwork_key_) continue;
+        if (const auto* art = art_.find(launch_artwork_key_); art && art->hero)
+            renderer_.setHero(i, art->hero, art->hero_tone, false, art->hero_focus);
         requestArt(game, CoverMessage::Kind::hero);
-        requestArt(game, CoverMessage::Kind::logo);
+        break;
     }
     POINT cursor{};
     if (GetCursorPos(&cursor) && WindowFromPoint(cursor) == hwnd_) SetCursor(nullptr);
@@ -423,9 +628,12 @@ void Launcher::startLaunchAnimation(const Game& game) {
 
 void Launcher::stopLaunchAnimation() {
     if (!launchAnimationActive()) return;
+    leaveEmulationIntroTopmost(false);
     launch_animation_started_.reset();
     launch_animation_ending_.reset();
     launch_animation_rested_ = false;
+    home_transition_ = HomeTransition::none;
+    next_home_game_ = {};
     launch_animation_title_.clear();
     launch_artwork_key_.clear();
     launch_played_key_.clear();
@@ -445,12 +653,20 @@ void Launcher::stopLaunchAnimation() {
 // - the game's session ending (or failing to start) ends it at once (onGameActivity).
 void Launcher::tickLaunchAnimation(std::chrono::steady_clock::time_point now) {
     if (!launchAnimationActive()) return;
+    if (home_transition_ != HomeTransition::none && home_transition_ != HomeTransition::home) {
+        tickHomeTransition(std::chrono::duration<float>(now - *launch_animation_started_).count());
+        return;
+    }
     if (launch_animation_ending_) {
         if (now - *launch_animation_ending_ >= std::chrono::duration<float>(launch_animation::fade_out)) endLaunchAnimation();
         return;
     }
     if (pending_launch_) return; // Waiting for a Steam account switch: the game is not started yet.
     const float age = std::chrono::duration<float>(now - *launch_animation_started_).count();
+    if (emulation_intro_topmost_) {
+        if (age >= launch_animation::longest || IsIconic(hwnd_)) endLaunchAnimation();
+        return;
+    }
     if (const HWND foreground = overlay_backend_.foreground(); foreground != hwnd_) {
         // No foreground at all is a moment between two windows; a client's or the shell's is not the game.
         if (foreground && !leftByGame(foreground)) launch_animation_rested_ = true;

@@ -2,6 +2,9 @@
 // the artwork sources of "Zmień grafikę", the wallpaper, the home's special tiles, PSfive's
 // details, the large game menu and Metro's light theme.
 #include "launcher.hpp"
+#include "../library/steam.hpp"
+#include "../platform/file_dialog.hpp"
+#include "../artwork/wallpaper_sources.hpp"
 #include "../ui/quick_menu.hpp"
 #include "../artwork/artwork_sources.hpp"
 #include "../artwork/image_compact.hpp"
@@ -10,8 +13,24 @@
 
 using namespace settings_ui;
 
+static std::filesystem::path findEngine(const std::vector<std::filesystem::path>& libraries) {
+    for (const auto& lib : libraries) {
+        auto candidate = lib / L"steamapps/common/wallpaper_engine/wallpaper64.exe";
+        std::error_code ec;
+        if (std::filesystem::is_regular_file(candidate, ec)) return candidate.make_preferred();
+    }
+    return {};
+}
+
 // A switch of these settings; false: not one of them.
 bool Launcher::settingsExtraToggle(const Row& row) {
+    if (row.id == Id::wallpaper_menu_music) {
+        settings_.wallpaper_menu_music = !settings_.wallpaper_menu_music;
+        settingsChanged();
+        audio_.context();
+        return true;
+    }
+    if (row.id == Id::engine_enabled) { settings_.engine_enabled = !settings_.engine_enabled; applyWallpaper(); settingsChanged(); buildSettingsRows(); return true; }
     if (gameModsSettingsToggle(row)) return true; // Uruchamianie → Mody gier (game_mods.cpp).
     if (studioSettingsToggle(row)) return true; // Wydawcy, Developerzy, the Steam rows, the tab icons (studio_libraries.cpp).
     if (row.id == Id::artwork_source) {
@@ -206,6 +225,26 @@ bool Launcher::settingsExtraToggle(const Row& row) {
 
 // A choice picked from these rows' lists; false: not one of them.
 bool Launcher::settingsExtraChoose(const Row& row) {
+    if (row.id == Id::engine_library) {
+        settings_state_.editing = false;
+        const std::filesystem::path project = row.choices[settings_state_.choice].key;
+        auto exe = settings_.engine_exe;
+        std::error_code ec;
+        if (exe.filename() != L"wallpaper64.exe" || !std::filesystem::is_regular_file(exe, ec))
+            exe = findEngine(steamLibraryFolders(findSteamRoot()));
+        bool video = false;
+        if (exe.empty() || wallpaper_sources::projectMedia(project, video).empty()) {
+            showNotification(NotificationKind::error, L"Wallpaper Engine", tr(L"Compatible file not found"));
+            return true;
+        }
+        settings_.engine_exe = exe;
+        settings_.engine_project = project;
+        settings_.engine_enabled = true;
+        applyWallpaper();
+        settingsChanged();
+        buildSettingsRows();
+        return true;
+    }
     if (emulationSettingsChoose(row)) return true; // Gry emulowane (emulation_library.cpp).
     if (gameModsSettingsChoose(row)) return true;  // Uruchamianie → Mody gier (game_mods.cpp).
     if (readyLookChoose(row)) return true;         // Interfejs → Gotowy wygląd (theme_looks.cpp).
@@ -319,6 +358,44 @@ bool Launcher::settingsExtraActivate(const Row& row) {
         if (themeStudioOpen()) {
             theme_.back_category = settings_state_.category; theme_.back_row = Id::overlay_studio;
             themeSetTab(static_cast<int>(theme_ui::Tab::overlay));
+        }
+        return true;
+    }
+    if (row.id == Id::engine_library && !settings_state_.editing) {
+        // Refresh on opening, never while dragging a slider or searching settings.
+        const auto libraries = steamLibraryFolders(findSteamRoot());
+        auto projects = wallpaper_sources::installedProjects(libraries, settings_.engine_exe);
+        engine_projects_.clear();
+        for (auto& item : projects.assets)
+            engine_projects_.push_back({std::move(item.title), 0, false, std::move(item.url)});
+        buildSettingsRows();
+        if (engine_projects_.empty()) {
+            showNotification(NotificationKind::error, L"Wallpaper Engine", tr(L"No installed wallpapers found"));
+            return true;
+        }
+        settings_state_.choice = settings_rows_[settings_state_.row()].choice;
+        settings_state_.editing = true;
+        audio_.context();
+        InvalidateRect(hwnd_, nullptr, FALSE);
+        return true;
+    }
+    if (row.id == Id::engine_find || row.id == Id::engine_project || row.id == Id::engine_exe) {
+        std::filesystem::path path;
+        const bool project = row.id == Id::engine_project;
+        if (row.id == Id::engine_find) {
+            path = findEngine(steamLibraryFolders(findSteamRoot()));
+        } else {
+            path = pickPath(hwnd_, false, project ? L"project.json" : L"wallpaper64.exe",
+                            {project ? L".json" : L".exe"}, project ? L"project.json" : L"wallpaper64.exe", false,
+                            project ? settings_.engine_project : settings_.engine_exe);
+            if (path.empty()) return true;
+        }
+        bool video = false;
+        if (project ? wallpaper_sources::projectMedia(path, video).empty() : path.filename() != L"wallpaper64.exe")
+            showNotification(NotificationKind::error, L"Wallpaper Engine", tr(L"Compatible file not found"));
+        else {
+            (project ? settings_.engine_project : settings_.engine_exe) = path;
+            applyWallpaper(); settingsChanged(); buildSettingsRows();
         }
         return true;
     }

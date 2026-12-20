@@ -452,6 +452,13 @@ int LauncherUiTest::customGames(HWND window) {
         if (editor.fields[ui::arguments_field] != L"-gog -windowed" || editor.fields[ui::file_field] != exe.native()) return 664;
         app.closeCustomEditor();
     }
+    return launchOptionSwitches(app, capture);
+}
+
+int LauncherUiTest::launchOptionSwitches(Launcher& app, const std::function<bool(const wchar_t*)>& capture) {
+    using custom_game_ui::Item;
+    namespace ui = custom_game_ui;
+    auto& editor = app.custom_editor_;
     // Another store's game: FPS limit + Zapisuj logi and HDR na czas gry. A launch with them writes
     // logs/games/<slug>/<time>.log and switches HDR on (a fake display), back off when it ends.
     {
@@ -461,18 +468,23 @@ int LauncherUiTest::customGames(HWND window) {
             return static_cast<int>(std::find_if(editor.options.begin(), editor.options.end(), [&](const auto& o) { return o.kind == kind; }) - editor.options.begin());
         };
         const int log_opt = findOpt(ui::Option::Kind::log), hdr_opt = findOpt(ui::Option::Kind::hdr);
-        if (!app.customEditorOpen() || editor.target != ui::Target::other || editor.focus != Item::option || editor.optionCount() != 3 ||
-            log_opt != 1 || hdr_opt != 2 || editor.option != 0 || editor.shows(ui::arguments_field) || editor.managed.empty()) return 665;
+        if (!app.customEditorOpen() || editor.target != ui::Target::other || editor.focus != Item::option || editor.optionCount() != 5 ||
+            log_opt != 1 || hdr_opt != 4 || editor.option != 0 || editor.shows(ui::arguments_field) || editor.managed.empty()) return 665;
         app.customEditorKey(VK_DOWN, false); // Past Limit FPS to Zapisuj logi.
         if (editor.focus != Item::option || editor.option != log_opt) return 666;
         app.customEditorAccept(); // Zapisuj logi on.
+        for (auto client : {ui::Option::Kind::start_steam, ui::Option::Kind::start_xbox}) {
+            app.customEditorKey(VK_DOWN, false);
+            if (editor.option != findOpt(client) || editor.switchOn(client)) return 666;
+            app.customEditorAccept();
+        }
         app.customEditorKey(VK_DOWN, false); // Each option a row of its own.
         if (editor.focus != Item::option || editor.option != hdr_opt) return 666;
         app.customEditorAccept(); // HDR on.
         if (!editor.switchOn(ui::Option::Kind::log) || !editor.switchOn(ui::Option::Kind::hdr)) return 666;
         if (!capture(L"launch-options-switches.png")) return 667;
         app.customEditorSave();
-        if (app.customEditorOpen() || app.launchFlags(gog) != (launch_flag::log | launch_flag::hdr)) return 668;
+        if (app.customEditorOpen() || app.launchFlags(gog) != (launch_flag::log | launch_flag::hdr | launch_flag::clients)) return 668;
         std::vector<std::pair<std::wstring, bool>> switched;
         app.hdr_.query = [](HWND) { return std::optional<hdr_display::State>(hdr_display::State{L"\\\\.\\DISPLAY9", true, false}); };
         app.hdr_.set = [&](const std::wstring& device, bool on) { switched.emplace_back(device, on); return true; };
@@ -489,8 +501,10 @@ int LauncherUiTest::customGames(HWND window) {
             text.find("HDR: switched back off") == std::string::npos) return 670;
         // Both switched off again: nothing of the game stays in the library state.
         app.openLaunchEditor(gog, ui::Tab::launch);
-        app.customEditorKey(VK_DOWN, false); app.customEditorAccept();
-        app.customEditorKey(VK_DOWN, false); app.customEditorAccept();
+        if (!editor.switchOn(ui::Option::Kind::start_steam) || !editor.switchOn(ui::Option::Kind::start_xbox)) return 671;
+        for (int i = 1; i < editor.optionCount(); ++i) {
+            app.customEditorKey(VK_DOWN, false); app.customEditorAccept();
+        }
         app.customEditorSave();
         if (app.library_state_.launch_flags.contains(gameKey(gog))) return 671;
         app.hdr_ = {};

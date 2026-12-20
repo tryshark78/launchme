@@ -417,7 +417,7 @@ void Renderer::drawDesktopCustomEditor() {
         drawMetaField(custom_game_ui::meta_desc_field, content_left, full_w, tr(L"Krótki opis gry…")); y += 68;
         drawMetaField(custom_game_ui::meta_dev_field, content_left, col_w);
         drawMetaField(custom_game_ui::meta_pub_field, content_left + col_w + 14, col_w); y += 68;
-        drawMetaField(custom_game_ui::meta_release_field, content_left, col_w, L"RRRR-MM-DD");
+        drawMetaField(custom_game_ui::meta_release_field, content_left, col_w, tr(L"RRRR-MM-DD"));
         drawMetaField(custom_game_ui::meta_playtime_field, content_left + col_w + 14, col_w,
                       ui.meta_playtime_note.empty() ? tr(L"Np. 12,5 albo 12:30") : ui.meta_playtime_note.c_str()); y += 68;
         drawMetaField(custom_game_ui::meta_genres_field, content_left, full_w); y += 68;

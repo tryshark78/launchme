@@ -816,6 +816,19 @@ Result scan(const Setup& setup, bool show_hidden, const Cancelled& cancelled) {
             if (rule.system == L"ps3" && lower(file.extension().wstring()) == L".iso" &&
                 std::any_of(relative.begin(), relative.end(), [](const std::filesystem::path& part) { return unicode_text::equalIgnoreCase(part.wstring(), L"PS3_GAME"); }))
                 continue;
+            // Switch base title IDs end in 000. Updates and add-ons are installed in the emulator.
+            if (switch_rule && lower(file.extension().wstring()) == L".nsp") {
+                const auto name = file.stem().wstring();
+                bool addon = false;
+                for (auto pos = name.find(L"[01"); pos != std::wstring::npos; pos = name.find(L"[01", pos + 1)) {
+                    if (pos + 17 < name.size() && name[pos + 17] == L']' &&
+                        name.find_first_not_of(L"0123456789abcdefABCDEF", pos + 1) == pos + 17) {
+                        addon = name.compare(pos + 14, 3, L"000") != 0;
+                        break;
+                    }
+                }
+                if (addon) { claimed.insert(key); continue; }
+            }
             if (switch_rule && part_rank(file) >= 2 && std::distance(relative.begin(), relative.end()) > 1) {
                 const auto folder = rule.folder / *relative.begin();
                 const auto folder_key = romKey(folder);

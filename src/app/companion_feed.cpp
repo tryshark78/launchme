@@ -96,32 +96,32 @@ void Launcher::pollCompanionFeed(bool force) {
         message->generation = generation; message->look = key;
         try {
             auto state = companion::feed::load(folder);
-            if (!state) message->status = en ? L"Could not read the post archive. Publication paused." : L"Nie można odczytać archiwum postów. Publikowanie wstrzymane.";
+            if (!state) message->status = tr(L"Nie można odczytać archiwum postów. Publikowanie wstrzymane.");
             else {
                 message->archive = *state;
                 if (publish && companion::feed::due(*state, day, now) && !cancel->load() && alive->load()) {
                     if (const auto draft = companion::feed::pick(source, key, *state, seed)) {
                         const auto connection = access.resolve();
-                        if (!connection.ready()) message->status = en ? L"Connect a model in Settings to publish." : L"Połącz model w ustawieniach, aby publikować.";
+                        if (!connection.ready()) message->status = tr(L"Połącz model w ustawieniach, aby publikować.");
                         else {
                             auto progress = std::make_unique<CompanionFeedMessage>(*message);
                             progress->complete = false;
-                            progress->status = en ? L"Writing a new post…" : L"Pisze nowy post…";
+                            progress->status = tr(L"Pisze nowy post…");
                             post(std::move(progress));
                             const auto reply = companion::ask(connection, system, {{true, companion::feed::generationRequest(draft->description, en)}}, transport, 300, 0.85f);
                             if (!cancel->load() && alive->load()) {
                                 if (!reply.ok || reply.text.empty() || reply.text.size() > 480)
-                                    message->status = en ? L"The model did not finish the post. The photo will wait." : L"Model nie ukończył posta. Zdjęcie poczeka.";
+                                    message->status = tr(L"Model nie ukończył posta. Zdjęcie poczeka.");
                                 else {
                                     const auto time = clock(); // Count against the day of completion, including midnight.
                                     const int completed_day = time.wYear * 10000 + time.wMonth * 100 + time.wDay;
                                     const auto completed_at = companion::chats::localSeconds(time.wYear, time.wMonth, time.wDay, time.wHour, time.wMinute, time.wSecond);
                                     if (auto saved = companion::feed::publish(folder, *draft, reply.text, completed_day, completed_at)) message->archive = std::move(*saved);
-                                    else message->status = en ? L"Could not save the post, or its daily slot is no longer available." : L"Nie zapisano posta albo jego dzienny limit został już wykorzystany.";
+                                    else message->status = tr(L"Nie zapisano posta albo jego dzienny limit został już wykorzystany.");
                                 }
                             }
                         }
-                    } else if (state->posts.empty()) message->status = en ? L"Add a photo and its matching TXT description to this profile's folder." : L"Dodaj zdjęcie i pasujący opis TXT do folderu tej postaci.";
+                    } else if (state->posts.empty()) message->status = tr(L"Dodaj zdjęcie i pasujący opis TXT do folderu tej postaci.");
                 }
                 // Seed one new/older post per pass; stored comments never reshuffle on opening.
                 if (message->archive && !cancel->load() && alive->load()) {
@@ -149,7 +149,7 @@ void Launcher::pollCompanionFeed(bool force) {
                     }
                 }
             }
-        } catch (...) { message->status = en ? L"Launchfeed could not load or publish a post." : L"Launchfeed nie mógł wczytać lub opublikować posta."; }
+        } catch (...) { message->status = tr(L"Launchfeed nie mógł wczytać lub opublikować posta."); }
         post(std::move(message));
     });
 }
@@ -250,12 +250,12 @@ void Launcher::companionFeedDiscuss(int index) {
     auto& feed = companion_.feed;
     if (index < 0 || index >= static_cast<int>(feed.view.archive.posts.size()) || companion_.chat.ended || companion_.chat.archive) { navigationBoundary(); return; }
     feed.reference = companion::feed::reference(feed.view.archive.posts[index], englishFeed());
-    feed.reference_quote = L"Launchfeed · " + companion::chats::label(feed.view.archive.posts[index].at, englishFeed()) + L"\n„" + feed.view.archive.posts[index].text + L"”";
+    feed.reference_quote = L"Launchfeed · " + companion::chats::label(feed.view.archive.posts[index].at, englishFeed()) + L"\n" + std::wstring(tr(L"„")) + feed.view.archive.posts[index].text + tr(L"”");
     feed.view.dm_exit = true;
     companionFeed(false);
     auto& chat = companion_.chat;
     chat.focus = companion_ui::focus_input;
-    if (chat.input.empty()) chat.input = englishFeed() ? L"About your post… " : L"W sprawie twojego posta… ";
+    if (chat.input.empty()) chat.input = tr(L"W sprawie twojego posta… ");
     InvalidateRect(hwnd_, nullptr, FALSE);
 }
 

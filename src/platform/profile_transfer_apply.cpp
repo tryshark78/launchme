@@ -1,5 +1,6 @@
 // Kopia i przenoszenie: a staged import put in place at the start of Launchme, and the merges of
 // settings, library state, own games, DRM-free folders and the play journal (profile_transfer.hpp).
+#include "../i18n/i18n.hpp"
 #include "profile_transfer.hpp"
 #include "profile_transfer_internal.hpp"
 #include "atomic_file.hpp"
@@ -156,13 +157,13 @@ struct Applier {
         const auto copy = backup / relative;
         std::filesystem::create_directories(copy.parent_path(), ec);
         if (!std::filesystem::copy_file(target, copy, std::filesystem::copy_options::overwrite_existing, ec)) {
-            error = L"Cannot keep a copy of " + relative.wstring(); return false;
+            error = tr(L"Nie można zachować kopii pliku ") + relative.wstring(); return false;
         }
         return true;
     }
     bool write(const std::filesystem::path& relative, std::string_view bytes) {
         if (!keep(relative)) return false;
-        if (!atomic_file::write(config / relative, bytes)) { error = L"Cannot write " + relative.wstring(); return false; }
+        if (!atomic_file::write(config / relative, bytes)) { error = tr(L"Nie można zapisać ") + relative.wstring(); return false; }
         ++files; return true;
     }
     bool copy(const std::filesystem::path& from, const std::filesystem::path& relative) {
@@ -174,30 +175,30 @@ struct Applier {
         const std::filesystem::path temporary = target.wstring() + L".tmp.import";
         if (!std::filesystem::copy_file(from, temporary, std::filesystem::copy_options::overwrite_existing, ec) || !atomic_file::replace(temporary, target)) {
             std::filesystem::remove(temporary, ec);
-            error = L"Cannot write " + relative.wstring(); return false;
+            error = tr(L"Nie można zapisać ") + relative.wstring(); return false;
         }
         ++files; return true;
     }
 
     bool settings(const std::filesystem::path& from) {
         const auto text = readFile(from, text_limit);
-        if (!text) { error = L"Cannot read the imported settings."; return false; }
+        if (!text) { error = tr(L"Nie można odczytać importowanych ustawień."); return false; }
         const auto local = loadAppSettings(config / L"settings.ini");
         const auto merged = mergeSettings(local, parseAppSettings(*text), paths);
         if (!keep(L"settings.ini")) return false;
-        if (!saveAppSettings(merged, config / L"settings.ini")) { error = L"Cannot write settings.ini."; return false; }
+        if (!saveAppSettings(merged, config / L"settings.ini")) { error = tr(L"Nie można zapisać settings.ini."); return false; }
         ++files; return true;
     }
     bool library(const std::filesystem::path& from) {
         auto imported = loadLibraryState(from);
         if (!imported) if (auto salvaged = salvageLibraryState(from)) imported = std::move(salvaged->state);
-        if (!imported) { error = L"Cannot read the imported library state."; return false; }
+        if (!imported) { error = tr(L"Nie można odczytać importowanego stanu biblioteki."); return false; }
         LibraryState local;
         if (auto own = loadLibraryState(config / L"library-state.ini")) local = std::move(*own);
         else if (auto salvaged = salvageLibraryState(config / L"library-state.ini")) local = std::move(salvaged->state);
         mergeLibraryState(local, *imported, mode);
         if (!keep(L"library-state.ini")) return false;
-        if (!saveLibraryState(local, config / L"library-state.ini")) { error = L"Cannot write library-state.ini."; return false; }
+        if (!saveLibraryState(local, config / L"library-state.ini")) { error = tr(L"Nie można zapisać library-state.ini."); return false; }
         ++files; return true;
     }
     bool customGames(const std::filesystem::path& from) {
@@ -216,7 +217,7 @@ struct Applier {
             if (std::none_of(games.begin(), games.end(), [&](const auto& own) { return same(own, game); })) games.push_back(std::move(game));
         }
         if (!keep(L"custom-games.json")) return false;
-        if (!custom_games::save(games, config / L"custom-games.json")) { error = L"Cannot write custom-games.json."; return false; }
+        if (!custom_games::save(games, config / L"custom-games.json")) { error = tr(L"Nie można zapisać custom-games.json."); return false; }
         ++files; return true;
     }
     bool drmFree(const std::filesystem::path& from) {
@@ -237,7 +238,7 @@ struct Applier {
                 std::none_of(catalog.games.begin(), catalog.games.end(), [&](const auto& own) { return own.id == game.id; }))
                 catalog.games.push_back(game);
         if (!keep(L"drm-free.json")) return false;
-        if (!drm_free::save(catalog, config / L"drm-free.json")) { error = L"Cannot write drm-free.json."; return false; }
+        if (!drm_free::save(catalog, config / L"drm-free.json")) { error = tr(L"Nie można zapisać drm-free.json."); return false; }
         ++files; return true;
     }
     bool journal(const std::filesystem::path& from) {
@@ -251,7 +252,7 @@ struct Applier {
             }
         for (const auto& [key, name] : imported.names) journal.names.try_emplace(key, name);
         if (!keep(L"play-journal.tsv")) return false;
-        if (!play_journal::save(journal, config / L"play-journal.tsv")) { error = L"Cannot write play-journal.tsv."; return false; }
+        if (!play_journal::save(journal, config / L"play-journal.tsv")) { error = tr(L"Nie można zapisać play-journal.tsv."); return false; }
         ++files; return true;
     }
 
@@ -312,7 +313,7 @@ Applied applyPending(const std::filesystem::path& config) {
     const auto plan_text = readFile(applier.stage / L"plan.json", 1024 * 1024);
     const auto plan = plan_text ? json::parse(*plan_text) : std::nullopt;
     if (!plan || plan->type != json::Value::Type::object) {
-        applied.error = L"The staged import is damaged and was dropped.";
+        applied.error = tr(L"Odrzucono uszkodzony import.");
         discardPending(config); record(config, applied);
         return applied;
     }

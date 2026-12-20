@@ -97,6 +97,16 @@ int LauncherUiTest::updates(HWND window) {
     latest = "0.1.7";
     app.checkForUpdate(false);
     if (!pump(settled) || app.updateAvailable() || !app.notifications_.empty()) return 9204;
+    // A local build can check for releases but never exposes the binary installer.
+    latest = "0.1.8";
+    if (!atomic_file::write(app_dir / L"launchme.local-build", std::string("local"))) return 9290;
+    app.updateAction();
+    if (!pump(settled) || app.updateAvailable() || app.update_.available || app.update_.phase != Phase::idle ||
+        app.notifications_.empty()) return 9291;
+    std::filesystem::remove(app_dir / L"launchme.local-build");
+    app.notifications_.clear();
+    app.update_.announced.clear();
+    if (asked != 2) return 9292;
     // A newer one: one notification pointing to System, the row, the desktop icon.
     latest = "0.1.8";
     app.checkForUpdate(false);

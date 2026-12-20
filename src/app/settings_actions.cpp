@@ -92,7 +92,7 @@ void Launcher::settingsChoose(const Row& row) {
         }
     }
     else if (row.id == Id::language) {
-        settings_.language = static_cast<AppSettings::LanguageChoice>(std::clamp(settings_state_.choice, 0, 6));
+        settings_.language = static_cast<AppSettings::LanguageChoice>(std::clamp(settings_state_.choice, 0, static_cast<int>(row.choices.size()) - 1));
         relabel = applyLanguage();
     }
     else if (row.id == Id::music_theme) {

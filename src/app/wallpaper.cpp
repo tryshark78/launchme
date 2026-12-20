@@ -5,9 +5,13 @@
 // launcher's own animated backdrop (orbiting lights) stays where it was. A video plays muted and
 // only while the launcher is in front; the picker plays the focused animated one's preview.
 #include "launcher.hpp"
+#include "../artwork/wallpaper_sources.hpp"
 #include "../platform/file_io.hpp"
 
 #include <algorithm>
+#ifdef _WIN32
+#include "engine_capture_win.hpp"
+#endif
 
 namespace {
 // What a wallpaper video is decoded to (enough for a backdrop that is mostly dimmed or blurred).
@@ -28,16 +32,26 @@ std::wstring Launcher::wallpaperDescription() const {
 
 // The wallpaper from the settings, shown again: a picture to the renderer, a video to the player.
 void Launcher::applyWallpaper() {
-    renderer_.setWallpaperPlaces(settings_.wallpaper_snitch, settings_.wallpaper_menus, settings_.wallpaper_artwork, settings_.wallpaper_tiles);
-    if (settings_.wallpaper == AppSettings::WallpaperKind::picture && file_io::isFile(settings_.wallpaper_file)) {
+    engine_capture_.reset();
+    wallpaper_mixer_.reset();
+    wallpaper_audio_ = false;
+    engine_media_ = !desktop_mode_ && settings_.engine_enabled && settings_.engine_exe.filename() == L"wallpaper64.exe" &&
+        settings_.engine_exe.is_absolute() && settings_.engine_project.is_absolute() && file_io::isFile(settings_.engine_exe)
+        ? wallpaper_sources::projectMedia(settings_.engine_project, engine_video_) : std::filesystem::path{};
+    const auto& file = engine_media_.empty() ? settings_.wallpaper_file : engine_media_;
+    const auto kind = engine_media_.empty() ? settings_.wallpaper :
+        engine_video_ ? AppSettings::WallpaperKind::video : AppSettings::WallpaperKind::picture;
+    renderer_.setWallpaperPlaces(settings_.wallpaper_snitch, settings_.wallpaper_menus, settings_.wallpaper_artwork, settings_.wallpaper_tiles || !engine_media_.empty());
+    if (kind == AppSettings::WallpaperKind::picture && file_io::isFile(file)) {
         stopWallpaperVideo();
-        auto bytes = file_io::readBytes(settings_.wallpaper_file, 40 * 1024 * 1024);
+        if (file == settings_.engine_project) { renderer_.setWallpaperImage({}); return; }
+        auto bytes = file_io::readBytes(file, 40 * 1024 * 1024);
         renderer_.setWallpaperImage(bytes.empty() ? ImageBytes{} : shareImage(std::move(bytes)));
         return;
     }
     renderer_.setWallpaperImage({});
-    if (settings_.wallpaper == AppSettings::WallpaperKind::video && file_io::isFile(settings_.wallpaper_file)) {
-        if (wallpaper_background_.playing != settings_.wallpaper_file) stopWallpaperVideo(); // Opened by tickWallpaper while watched.
+    if (kind == AppSettings::WallpaperKind::video && file_io::isFile(file)) {
+        if (wallpaper_background_.playing != file) stopWallpaperVideo(); // Opened by tickWallpaper while watched.
         return;
     }
     stopWallpaperVideo();
@@ -46,6 +60,7 @@ void Launcher::applyWallpaper() {
 void Launcher::stopWallpaperVideo(bool preview) {
     auto& video = preview ? wallpaper_tile_ : wallpaper_background_;
     if (video.player.active()) video.player.stop();
+    if (!preview) wallpaper_video_volume_ = -1;
     video.playing.clear();
     renderer_.clearWallpaperVideo(preview);
 }
@@ -76,9 +91,25 @@ void Launcher::stopWallpaperPreview() {
 // Keep the wallpaper frame in place while the smaller, focused tile plays.
 void Launcher::tickWallpaper(bool& needs_paint) {
     if (artworkOpen() && artwork_state_.videoWallpapers()) syncArtworkPreview();
-    const bool background = settings_.wallpaper == AppSettings::WallpaperKind::video && !settings_.wallpaper_file.empty();
+    const auto& file = engine_media_.empty() ? settings_.wallpaper_file : engine_media_;
+    const bool background = !engine_media_.empty() ? engine_video_ : settings_.wallpaper == AppSettings::WallpaperKind::video && !settings_.wallpaper_file.empty();
     const bool seen = (background || !wallpaper_preview_.empty()) && windowWatched() && !IsIconic(hwnd_) &&
                       !background_mode_ && !screensaverActive();
+    const bool engine = !engine_media_.empty();
+    const bool menu = windowWatched() && !IsIconic(hwnd_) && !background_mode_ && !pending_launch_ &&
+        !launchAnimationActive() && !emulationIntroActive() && !screensaverActive() && !anyActiveSession();
+    const bool game_selected = gameMusicCandidate() && game_music_requested_ && !game_music_missing_;
+    wallpaper_audio_ = engine && !settings_.wallpaper_menu_music && menu && !game_selected &&
+        !audio_.gameMusicActive() && !audio_.soundtrackHoldsFloor() && !videoHasAudibleSound() &&
+        !music_preview_ && wallpaper_preview_.empty() && (renderer_.wallpaperVisible() || settingsOpen());
+    const int volume = wallpaper_audio_ ? settings_.wallpaper_volume : 0;
+#ifdef _WIN32
+    if (engine && (menu || anyActiveSession() || pending_launch_ || launchAnimationActive())) {
+        if (!wallpaper_mixer_) wallpaper_mixer_ = std::make_shared<WallpaperMixer>();
+        wallpaper_mixer_->update(settings_.engine_exe, engine_video_ ? 0.0f : volume / 100.0f);
+    } else wallpaper_mixer_.reset();
+#endif
+    if (wallpaper_audio_) audio_.suppressMusic(true);
     const auto tick = [&](WallpaperPlayback& video, const std::filesystem::path& wanted, bool preview) {
         auto& player = video.player;
         if (!seen || wanted.empty() || (!preview && !background)) {
@@ -97,8 +128,17 @@ void Launcher::tickWallpaper(bool& needs_paint) {
             video.generation = renderer_.deviceGeneration();
         }
         if (player.failed()) { video.failed = wanted; stopWallpaperVideo(preview); return; }
+#ifdef _WIN32
+        if (!preview && engine) {
+            if (wallpaper_video_volume_ != volume) {
+                player.setVolume(volume / 100.0);
+                wallpaper_video_volume_ = volume;
+            }
+            player.setRate(settings_.wallpaper_speed / 100.0);
+        }
+#endif
         const bool still = !preview && renderer_.hasWallpaperVideo() &&
-                           (!wallpaper_preview_.empty() || settingsOpen() || !renderer_.wallpaperVisible());
+                           (!wallpaper_preview_.empty() || (settingsOpen() && !engine) || (!renderer_.wallpaperVisible() && !wallpaper_audio_));
         player.setPaused(still);
         if (still) return;
         const auto limit = preview ? 640u : wallpaper_video_width;
@@ -116,6 +156,16 @@ void Launcher::tickWallpaper(bool& needs_paint) {
             needs_paint = true;
         }
     };
-    tick(wallpaper_background_, settings_.wallpaper_file, false);
+    if (engine_media_.empty() || engine_video_) tick(wallpaper_background_, file, false);
+#ifdef _WIN32
+    const bool watched = windowWatched();
+    const bool keep = engine_capture_ ? engine_capture_->keepAlive(watched) : watched;
+    if (!desktop_mode_ && !engine_media_.empty() && !engine_video_ && keep && !IsIconic(hwnd_) &&
+        !background_mode_ && !pending_launch_ && !launchAnimationActive() && !screensaverActive()) {
+        if (!engine_capture_) engine_capture_ = std::make_shared<EngineCapture>(settings_.engine_exe, settings_.engine_project);
+        needs_paint |= engine_capture_->frame(renderer_, hwnd_);
+        engine_capture_->speed(settings_.wallpaper_speed);
+    } else if (engine_capture_) { engine_capture_.reset(); renderer_.clearWallpaperVideo(false); }
+#endif
     tick(wallpaper_tile_, wallpaper_preview_, true);
 }

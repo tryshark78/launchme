@@ -110,7 +110,7 @@ struct ModRow {
 // aurelia: managed by Aurelia instead of the Steam client, with "…" (Zarządzaj · Aurelia);
 // log, hdr, aurelia_log (Aurelia's own log): its switches.
 struct Option {
-    enum class Kind { display_platform, emulator, steam_account, fps_limit, aurelia, launch, log, hdr, aurelia_log } kind = Kind::log;
+    enum class Kind { display_platform, emulator, steam_account, fps_limit, aurelia, launch, log, hdr, aurelia_log, start_steam, start_xbox } kind = Kind::log;
     std::wstring label;
     std::wstring value; // A choice's current value.
     bool on = false;    // A switch's state.
@@ -499,7 +499,7 @@ struct Layout {
     float bodyTop() const { return panel().top + bodyOffset(); }
     float bodyLeft() const { return panel().left + pad + (tabs ? nav_width + nav_gap : 0.0f); }
     float rowsRight() const { return panel().right - pad - (poster ? poster_width + poster_gap : 0.0f); }
-    float activeLabelWidth() const { return tabs ? tabbed_label_width : label_width; }
+    float activeLabelWidth() const { return std::min(tabs ? tabbed_label_width : label_width, (rowsRight() - bodyLeft()) * 0.32f); }
     // Small square cover beside the game title in the header (when tabbed).
     settings_ui::Rect headerCover() const {
         const auto p = panel();
@@ -632,9 +632,11 @@ struct Layout {
     }
     settings_ui::Rect button(Item item) const {
         const auto p = panel(); const float bottom = p.bottom - 32, top = bottom - 52;
-        if (item == Item::remove) return {bodyLeft(), top, bodyLeft() + button_width + 70, bottom}; // "Usuń z biblioteki" is longer.
-        const float right = item == Item::save ? p.right - pad : p.right - pad - button_width - gap;
-        return {right - button_width, top, right, bottom};
+        const float width = instant ? button_width :
+            std::min(button_width, (p.right - pad - bodyLeft() - 2 * gap - 70) / 3);
+        if (item == Item::remove) return {bodyLeft(), top, bodyLeft() + width + 70, bottom};
+        const float right = item == Item::save ? p.right - pad : p.right - pad - width - gap;
+        return {right - width, top, right, bottom};
     }
     // The list a choice or a method opens: under its control (above when it would not fit), as wide as it.
     settings_ui::Rect dropdownAnchor() const { return dropdown.owner == Item::mod_method ? modMethod(dropdown.index) : optionValue(dropdown.index); }

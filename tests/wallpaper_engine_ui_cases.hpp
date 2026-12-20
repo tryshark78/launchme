@@ -14,6 +14,74 @@ int LauncherUiTest::wallpaperEngine(HWND window) {
         if (!GetEnvironmentVariableW(L"LAUNCHME_UI_CAPTURE_DIR", folder, 4096)) return true;
         return app.renderer_.captureForTest(std::filesystem::path(folder) / name, [&] { app.paint(); });
     };
+    if (wchar_t project[4096]{}; GetEnvironmentVariableW(L"LAUNCHME_TEST_ENGINE_PROJECT", project, 4096)) {
+        i18n::setLanguage(i18n::Language::ru);
+        SetEnvironmentVariableW(L"STEAM_DIR", nullptr);
+        app.openSettings();
+        if (!revealClassicSetting(app, settings_ui::Id::engine_find)) return 4470;
+        app.settingsActivate();
+        if (app.settings_.engine_exe.empty()) return 4471;
+        if (!revealClassicSetting(app, settings_ui::Id::engine_library)) return 4472;
+        app.settingsActivate();
+        if (!app.settingsPicking() || app.engine_projects_.empty()) return 4485;
+        int target = -1;
+        for (int i = 0; i < static_cast<int>(app.engine_projects_.size()); ++i)
+            if (!_wcsicmp(app.engine_projects_[i].key.c_str(), project)) target = i;
+        if (target < 0) return 4486;
+        app.settingsMove(target - app.settings_state_.choice);
+        if (!capture(L"engine-library.png")) return 4487;
+        app.settingsActivate();
+        if (!app.settings_.engine_enabled || app.engine_media_.empty() ||
+            _wcsicmp(app.settings_.engine_project.c_str(), project)) return 4473;
+        app.desktop_mode_ = true;
+        app.applyWallpaper();
+        bool desktopPaint = false;
+        for (int tick = 0; tick < 10; ++tick) app.tickWallpaper(desktopPaint);
+        if (app.engine_capture_ || app.wallpaper_mixer_ || !app.engine_media_.empty() || app.wallpaper_audio_) return 4488;
+        app.desktop_mode_ = false;
+        app.applyWallpaper();
+        if (!app.settings_.wallpaper_menu_music) return 4477;
+        if (!revealClassicSetting(app, settings_ui::Id::wallpaper_volume)) return 4478;
+        app.settingsSetLevel(0.25f);
+        if (!revealClassicSetting(app, settings_ui::Id::wallpaper_speed)) return 4479;
+        app.settingsSetLevel(0.5f);
+        if (app.settings_.wallpaper_volume != 25 || app.settings_.wallpaper_speed != 125) return 4480;
+        if (!revealClassicSetting(app, settings_ui::Id::wallpaper_menu_music)) return 4481;
+        if (!capture(L"engine-settings.png")) return 4474;
+        bool repaint = false;
+        app.tickWallpaper(repaint);
+        if (app.wallpaper_audio_) return 4482;
+        app.settingsActivate();
+        for (int step = 0; step < 20; ++step) {
+            app.tickWallpaper(repaint);
+            Sleep(40);
+        }
+        if (!app.wallpaper_audio_) return 4483;
+        app.settingsActivate();
+        for (int step = 0; step < 15; ++step) {
+            app.tickWallpaper(repaint);
+            Sleep(40);
+        }
+        if (app.wallpaper_audio_) return 4484;
+        app.settings_.home_layout = AppSettings::HomeLayout::psfive;
+        auto games = std::make_unique<LibraryMessage>();
+        games->account = 1;
+        games->games = {Game{620, L"Portal 2"}};
+        app.onLibrary(std::move(games));
+        app.showCategory(0);
+        app.screen_transition_ = 1;
+        app.paint();
+        int frames = 0;
+        for (int i = 0; i < 250; ++i) {
+            bool redraw = false;
+            app.tickWallpaper(redraw);
+            if (redraw && app.renderer_.hasWallpaperVideo() && ++frames >= 12) {
+                return capture(L"engine-scene.png") ? 0 : 4475;
+            }
+            Sleep(40);
+        }
+        return 4476;
+    }
     auto library = std::filesystem::temp_directory_path() / (L"launchme-ui-wallpaper-engine-" + std::to_wstring(GetCurrentProcessId()));
     struct Cleanup { std::filesystem::path root; ~Cleanup() { std::error_code ec; std::filesystem::remove_all(root, ec); } } cleanup{library};
     const auto workshop = library / L"steamapps" / L"workshop" / L"content" / L"431960";

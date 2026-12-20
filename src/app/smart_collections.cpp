@@ -137,7 +137,7 @@ void Launcher::rebuildRulePages() {
         } else if ((field == Field::studio || field == Field::label) && game_index_) {
             // Names the library knows, the most games first; the typed text narrows them.
             const auto typed = game_index::fold(ui.input);
-            const bool english = i18n::english();
+            const auto language = i18n::language();
             struct Suggestion { std::wstring value, label; size_t games; };
             const auto suggestions = game_index_->read([&](const game_index::Index& index) {
                 std::vector<Suggestion> found;
@@ -145,7 +145,7 @@ void Launcher::rebuildRulePages() {
                                                            : std::vector{game_index::Group::genre, game_index::Group::tag};
                 for (const auto group : groups)
                     for (const auto& bucket : index.stats(group, 3000).buckets) {
-                        const auto label = group == game_index::Group::genre ? game_index::genreLabel(bucket.name, english) : bucket.name;
+                        const auto label = group == game_index::Group::genre ? game_index::genreLabel(bucket.name, language) : bucket.name;
                         if (!typed.empty() && game_index::fold(label).find(typed) == std::wstring::npos &&
                             game_index::fold(bucket.name).find(typed) == std::wstring::npos) continue;
                         const auto same = std::find_if(found.begin(), found.end(), [&](const Suggestion& s) { return game_index::fold(s.label) == game_index::fold(label); });

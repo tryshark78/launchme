@@ -26,7 +26,7 @@ std::wstring outcome(const launch_scripts::Result& result, std::chrono::millisec
     if (!result.started) return tr(L"Nie udało się uruchomić skryptu");
     if (!result.finished)
         return std::wstring(tr(L"Skrypt nadal działa; Launchme przestał czekać po ")) +
-               std::to_wstring(std::chrono::duration_cast<std::chrono::seconds>(timeout).count()) + L" s";
+               std::to_wstring(std::chrono::duration_cast<std::chrono::seconds>(timeout).count()) + tr(L" s");
     std::wstring text = result.exit_code == 0 ? std::wstring(tr(L"Skrypt zakończony (kod 0)")) :
                         std::wstring(tr(L"Skrypt zakończony z kodem ")) + std::to_wstring(result.exit_code);
     if (!line.empty()) text += L": " + line;

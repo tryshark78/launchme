@@ -118,5 +118,35 @@ int LauncherUiTest::onscreenKeyboard(HWND window) {
     app.noteDesktopInput(); app.openSearch(); app.autoKeyboard();
     if (app.keyboardOpen()) return 3835;
     app.back(); app.autoKeyboard();
+    // The Russian layout retains Latin and symbol input. Every letter must be reachable
+    // using the same geometry for the controller, the renderer and pointer hit testing.
+    const auto previous = i18n::language();
+    app.settings_.language = AppSettings::LanguageChoice::ru;
+    app.applyLanguage();
+    app.renderer_.setFontFamily(L"Lexend");
+    app.openKeyboard();
+    if (!app.keyboard_.cyrillic()) return 3837;
+    const osk::Layout layout{view.width, view.height};
+    std::wstring alphabet;
+    for (int r = 0; r < osk::rows; ++r) {
+        const auto keys = osk::row(app.keyboard_, r);
+        for (int k = 0; k < static_cast<int>(keys.size()); ++k) {
+            const auto rect = layout.key(app.keyboard_, r, k);
+            if (layout.hit(app.keyboard_, (rect.left + rect.right) / 2, (rect.top + rect.bottom) / 2) != std::array{r, k}) return 3838;
+            alphabet += keys[k].character;
+        }
+    }
+    if (std::wstring_view(L"абвгдеёжзийклмнопрстуфхцчшщъыьэюя").find_first_not_of(alphabet) != std::wstring_view::npos) return 3839;
+    const auto type = [&](int row, int key) { app.keyboardPress(osk::row(app.keyboard_, row)[key]); };
+    type(2, 0); type(2, 10); type(1, 0);
+    if (app.search_query_ != L"Ёф" || app.keyboard_.shift) return 3840;
+    wchar_t folder[4096]{};
+    if (GetEnvironmentVariableW(L"LAUNCHME_UI_CAPTURE_DIR", folder, 4096)) {
+        app.keyboard_progress_ = 1;
+        if (!app.renderer_.captureForTest(std::filesystem::path(folder) / L"keyboard-ru.png", [&] { app.paint(); })) return 3841;
+    }
+    type(3, 1); type(0, 0); type(3, 0); type(0, 0); type(3, 0); type(3, 1); type(0, 11);
+    if (app.search_query_ != L"Ёфq1ъ") return 3842;
+    i18n::setLanguage(previous);
     return 0;
 }

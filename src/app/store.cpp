@@ -382,7 +382,7 @@ void Launcher::onStore(std::unique_ptr<StoreMessage> message) {
         if (store_status_.empty()) {
             const auto count = store_results_.size();
             // Polish plural forms; English has "result" only for 1.
-            const auto suffix = count == 1 ? tr(L" wynik") : count % 10 >= 2 && count % 10 <= 4 && count / 10 != 1 ? tr(L" wyniki") : tr(L" wyników");
+            const auto suffix = i18n::countForm(count, trKey(L" wynik"), trKey(L" wyniki"), trKey(L" wyników"));
             store_status_ = count ? std::to_wstring(count) + suffix :
                                   std::wstring(tr(L"Brak wyników. Spróbuj innego tytułu."));
         }

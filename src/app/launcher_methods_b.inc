@@ -534,6 +534,13 @@ private:
     void tickWallpaper(bool& needs_paint);
     std::wstring wallpaperLabel() const;
     std::wstring wallpaperDescription() const;
+    std::vector<settings_ui::Choice> engine_projects_;
+    std::filesystem::path engine_media_;
+    bool engine_video_ = false;
+    bool wallpaper_audio_ = false;
+    int wallpaper_video_volume_ = -1;
+    std::shared_ptr<::EngineCapture> engine_capture_;
+    std::shared_ptr<class WallpaperMixer> wallpaper_mixer_;
     struct WallpaperPlayback {
         VideoPlayer player;
         void* device = nullptr;

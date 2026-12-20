@@ -1,6 +1,7 @@
 // Her cards: the glow and focus of a companion card, the picker of companions, the affinity hearts
 // and level, and the look previews in Settings -> Asystent.
 #include "renderer.hpp"
+#include "../app/companion_labels_ru.hpp"
 #include "renderer_internal.hpp"
 
 #include <algorithm>
@@ -126,7 +127,7 @@ void Renderer::drawCompanionPicker() {
         const int costume = index >= 0 && index < static_cast<int>(view->preview_costumes.size()) ? view->preview_costumes[static_cast<size_t>(index)] : 0;
         drawCompanionFigure(look, pose, (r.left + r.right) * 0.5f, thumb.bottom + 10, 176, 1, costume);
         target_->PopAxisAlignedClip();
-        textLine(companion::name(look), r.left + 12, r.bottom - 39, r.right - r.left - 24, menu_font_.Get(), color, DWRITE_TEXT_ALIGNMENT_CENTER);
+        textLine(companion::ru::label(companion::name(look)), r.left + 12, r.bottom - 39, r.right - r.left - 24, menu_font_.Get(), color, DWRITE_TEXT_ALIGNMENT_CENTER);
         textLine(chosen ? tr(L"Wybrana") : companion::personaName(character->persona), r.left + 12, r.bottom - 17, r.right - r.left - 24,
                  settings_body_font_.Get(), chosen ? color : gray(0.6f), DWRITE_TEXT_ALIGNMENT_CENTER);
         glassHighlight(card_shape.Get(), 0.72f);
@@ -273,7 +274,7 @@ void Renderer::drawCompanionPreviews(const settings_ui::Layout& layout, const se
         if (const int level = view && !character.soon ? at(view->preview_levels, static_cast<size_t>(option)) : 0; level > 0)
             drawCompanionAffinity(tile.left + 16, tile.top + 28, 1, true, level, -1);
         // Her name and, under it, her fixed character (Tsundere, Kuudere…).
-        textGroup(character.soon ? std::wstring(tr(L"Wkrótce")) : character.name, companion::personaName(character.persona), tile.left + 20, tile.bottom - 38,
+        textGroup(character.soon ? std::wstring(tr(L"Wkrótce")) : companion::ru::label(character.name), companion::personaName(character.persona), tile.left + 20, tile.bottom - 38,
                   tile.right - tile.left - 40, category_font_.Get(), character.soon ? gray(0.6f) : gray(0.97f), prompt_body_font_.Get(), gray(0.82f), 1);
     }
     target_->PopAxisAlignedClip();

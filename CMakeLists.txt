@@ -55,7 +55,7 @@ target_include_directories(launchme_presentmon SYSTEM PUBLIC "${PRESENTMON_DATA}
 target_link_libraries(launchme_presentmon PUBLIC tdh advapi32)
 
 # UI text lookup, compiled once with the common backend sources.
-set(LAUNCHME_I18N_SOURCES src/i18n/i18n.cpp src/i18n/strings_en.cpp src/i18n/strings_pt_br.cpp src/i18n/strings_es.cpp src/i18n/strings_de.cpp src/i18n/strings_fr.cpp)
+set(LAUNCHME_I18N_SOURCES src/i18n/i18n.cpp src/i18n/strings_en.cpp src/i18n/strings_pt_br.cpp src/i18n/strings_es.cpp src/i18n/strings_de.cpp src/i18n/strings_fr.cpp src/i18n/strings_ru.cpp)
 
 function(launchme_target_defaults name)
     target_compile_features(${name} PRIVATE cxx_std_20)
@@ -502,10 +502,11 @@ if(BUILD_TESTING)
         target_compile_options(launcher_ui_tests PRIVATE /bigobj) # Every *_ui_cases.hpp lands in one object file.
     endif()
     target_sources(launcher_ui_tests PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/companion.rc")
-    add_dependencies(launcher_ui_tests launchme_audio)
+    add_dependencies(launcher_ui_tests launchme_audio launchme_uisfx)
     add_test(NAME cover_zoom_launch_effect COMMAND launcher_ui_tests --launch-animation)
     add_test(NAME file_picker_colors_and_glow COMMAND launcher_ui_tests --file-browser)
     add_test(NAME guide_overlay_keyboard_and_navigation COMMAND launcher_ui_tests --guide-overlay)
+    add_test(NAME language_switch_and_keyboard COMMAND launcher_ui_tests --language)
     add_test(NAME recent_sessions_updates_and_background COMMAND launcher_ui_tests --recent-sessions)
     add_test(NAME library_presentations_and_navigation COMMAND launcher_ui_tests --library-views)
     set_tests_properties(library_presentations_and_navigation PROPERTIES TIMEOUT 60)
@@ -518,6 +519,7 @@ if(BUILD_TESTING)
     add_test(NAME library_organization_and_versions COMMAND launcher_ui_tests --organization)
     add_test(NAME plugin_library_supplement_merge COMMAND launcher_ui_tests --plugin-library)
 add_test(NAME uninstall_from_game_menus COMMAND launcher_ui_tests --uninstall)
+add_test(NAME custom_game_launch_options COMMAND launcher_ui_tests --custom-games)
 add_test(NAME games_added_by_hand_without_file COMMAND launcher_ui_tests --manual-games)
 add_test(NAME launch_scripts_tabs_and_lifecycle COMMAND launcher_ui_tests --launch-scripts)
 add_test(NAME game_mods_tab_badges_and_installs COMMAND launcher_ui_tests --game-mods)
@@ -556,7 +558,9 @@ add_test(NAME low_memory_mode COMMAND launcher_ui_tests --low-memory)
     add_test(NAME theme_studio_tabs_cards_and_saved_looks COMMAND launcher_ui_tests --theme-studio)
     add_test(NAME emulation_settings_pages_and_add_folder COMMAND launcher_ui_tests --emulation)
     set_tests_properties(tarot_reading_cards_and_results PROPERTIES TIMEOUT 60)
+    add_test(NAME companion_deepseek_settings COMMAND launcher_ui_tests --deepseek)
     add_test(NAME companion_home_chat_and_settings COMMAND launcher_ui_tests --companion)
+    add_test(NAME companion_russian_chat COMMAND launcher_ui_tests --companion-ru)
     add_test(NAME companion_semantic_prompt_and_settings COMMAND launcher_ui_tests --companion-semantic)
     add_test(NAME companion_social_dialogue_and_persistence COMMAND launcher_ui_tests --companion-social)
     add_test(NAME companion_picker_and_desktop_input COMMAND launcher_ui_tests --companion-appearance)
@@ -618,7 +622,7 @@ add_test(NAME low_memory_mode COMMAND launcher_ui_tests --low-memory)
     launchme_executable(soundtrack_tests TEST native_flac_decode
         SOURCES tests/soundtrack_tests.cpp src/platform/flac.cpp
         LIBS mfplat mfreadwrite mfuuid shell32 ole32)
-    add_dependencies(soundtrack_tests launchme_audio)
+    add_dependencies(soundtrack_tests launchme_audio launchme_uisfx)
     launchme_executable(collections_tests TEST steam_collections
         SOURCES tests/collections_tests.cpp src/library/collections.cpp src/library/visibility.cpp src/net/json.cpp)
     launchme_executable(friends_layout_tests TEST friends_sidebar_navigation

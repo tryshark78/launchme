@@ -716,7 +716,11 @@ std::vector<std::string> presetNames(std::string_view dlls) {
 }
 }
 
-const wchar_t* text(const Text& value) { return i18n::english() ? value.english : value.polish; }
+const wchar_t* text(const Text& value) {
+    // Older entries carry their English fallback inline. Preserve it for unlisted labels.
+    const auto* translated = tr(value.polish);
+    return translated == value.polish && i18n::english() ? value.english : translated;
+}
 std::span<const SectionInfo> sections() { return section_table; }
 std::span<const Option> options() { return option_table; }
 

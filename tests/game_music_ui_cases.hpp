@@ -49,6 +49,15 @@ int LauncherUiTest::gameMusic(HWND window) {
     app.buildSettingsRows();
     const int bg_music_idx = rowOf(Id::music);
     if (bg_music_idx < 0) return 9109;
+    const int sfx = rowOf(Id::ui_volume);
+    if (sfx < 0 || sfx + 1 != bg_music_idx) return 9190;
+    const auto music = app.settings_.music_volume;
+    app.settings_state_.options = true;
+    app.settings_state_.selected[app.settings_state_.category] = sfx;
+    app.settingsSetLevel(0.35f);
+    if (app.settings_.ui_volume != 35 || app.settings_.music_volume != music ||
+        app.settings_rows_[sfx].value != L"35%") return 9191;
+    app.settings_state_.options = false;
     if (app.settings_rows_[static_cast<size_t>(bg_music_idx)].description.find(L"Wyciszona") == std::wstring::npos) return 9110;
 
     // Toggling steam_trailers and game_videos keeps game_music enabled; only disabling game_music unsuppresses Launchme music.
@@ -129,7 +138,7 @@ int LauncherUiTest::gameMusic(HWND window) {
         app.tickGameMusic();
         if (app.audio_.musicSuppressed()) return 9128;
 
-        // 2. Moving to a game suppresses Launchme's theme while game music takes over.
+        // 2. A passing focus keeps the menu theme playing.
         Game g;
         g.kind = GameKind::steam;
         g.source = GameSource::steam;
@@ -139,7 +148,7 @@ int LauncherUiTest::gameMusic(HWND window) {
         app.cards_.clear();
         app.cards_.push_back({g});
         app.tickGameMusic();
-        if (!app.audio_.musicSuppressed()) return 9129;
+        if (app.audio_.musicSuppressed() || app.game_music_requested_) return 9129;
 
         // 3. Opening Settings over a game pauses game music and lets Launchme's theme play.
         app.openSettings();
@@ -152,21 +161,21 @@ int LauncherUiTest::gameMusic(HWND window) {
         app.tarot_.open = true;
         if (app.gameMusicCandidate() != nullptr) return 9131;
         app.tickGameMusic();
-        app.game_music_since_ = std::chrono::steady_clock::now() - std::chrono::milliseconds(500);
+        app.game_music_since_ = std::chrono::steady_clock::now() - std::chrono::milliseconds(2100);
         app.tickGameMusic();
         if (app.audio_.musicSuppressed()) return 9132;
         app.tarot_.open = false;
 
-        // 5. Moving back from a game to the Library tile fades Launchme's theme in after 350 ms.
+        // 5. A quick trip through a game to the Library tile keeps the theme playing.
         app.cards_.clear();
         app.cards_.push_back({g});
         app.tickGameMusic();
-        if (!app.audio_.musicSuppressed()) return 9133;
+        if (app.audio_.musicSuppressed() || app.game_music_requested_) return 9133;
         app.cards_.clear();
         app.cards_.push_back({lib_tile});
         app.tickGameMusic();
-        if (!app.audio_.musicSuppressed()) return 9134; // Brief settle prevents flicker when scrolling past.
-        app.game_music_since_ = std::chrono::steady_clock::now() - std::chrono::milliseconds(500);
+        if (app.audio_.musicSuppressed() || app.game_music_requested_) return 9134; // Brief settle prevents flicker when scrolling past.
+        app.game_music_since_ = std::chrono::steady_clock::now() - std::chrono::milliseconds(2100);
         app.tickGameMusic();
         if (app.audio_.musicSuppressed()) return 9135;
 
@@ -175,14 +184,14 @@ int LauncherUiTest::gameMusic(HWND window) {
         app.cards_.clear();
         app.cards_.push_back({g});
         app.tickGameMusic();
-        app.game_music_since_ = std::chrono::steady_clock::now() - std::chrono::milliseconds(500);
+        app.game_music_since_ = std::chrono::steady_clock::now() - std::chrono::milliseconds(2100);
         app.tickGameMusic();
         if (!app.game_music_requested_ || app.game_music_key_ != gameKey(g)) return 9136;
         app.stopGameMusic(true);
         if (!app.game_music_key_.empty() || app.game_music_requested_ || app.game_music_missing_) return 9137;
         app.tickGameMusic();
         if (app.game_music_key_ != gameKey(g) || app.game_music_requested_) return 9138;
-        app.game_music_since_ = std::chrono::steady_clock::now() - std::chrono::milliseconds(500);
+        app.game_music_since_ = std::chrono::steady_clock::now() - std::chrono::milliseconds(2100);
         app.tickGameMusic();
         if (!app.game_music_requested_) return 9139;
 

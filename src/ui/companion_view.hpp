@@ -352,7 +352,11 @@ struct Layout {
         return {left, top, left + wardrobe_tile, top + wardrobe_thumb + wardrobe_caption};
     }
     // Her pose as the chat opens: the left column, top to bottom (companion_ui::poseAlpha).
-    Rect poseArea() const { return {16, 16, std::max(left() - 24, 200.0f), height}; }
+    bool stacked() const { return width < 1220 && height > width; }
+    Rect poseArea() const {
+        if (stacked()) return {16, 144, width - 16, logTop() - 16};
+        return {16, 16, std::max(left() - 24, 200.0f), height};
+    }
     // Her photo enlarged: fitted into this area, centred, its caption below (the hints bar beneath).
     Rect viewer() const { return {64, 56, width - 64, height - 150}; }
     // "Umysł i pamięć": the chat's header row (Back, her name, her status), the 3D sphere on the left
@@ -445,6 +449,7 @@ struct Layout {
     Rect mindConfirmButton(int button) const { return dialogButton(mindConfirm(), button); }
     // Her picture on the left, its bottom below the screen's edge.
     Figure figure() const {
+        if (stacked()) return {width * 0.5f, logTop() - 16, std::min(width * 0.84f, logTop() - 160)};
         const float h = std::clamp(height * 0.64f, 520.0f, 760.0f);
         return {std::max(24 + h * sprite_aspect * 0.5f, 300.0f), height + h * 0.08f, h}; // The cut edge stays off-screen when she tilts.
     }
@@ -458,13 +463,13 @@ struct Layout {
         const float width_alone = solo.height * sprite_aspect;
         const float host_height = solo.height * (1 - 0.2f * t);
         Pair result;
-        result.host = {solo.x + 0.5f * (width_alone - host_height * sprite_aspect), height + host_height * 0.08f, host_height};
+        result.host = {solo.x + 0.5f * (width_alone - host_height * sprite_aspect), stacked() ? solo.bottom : height + host_height * 0.08f, host_height};
         const float guest_height = solo.height * 0.64f;
         const float host_left = solo.x + 0.5f * width_alone - 0.8f * width_alone; // Where her left edge ends up beside a guest.
-        result.guest = {host_left - 0.02f * width_alone, height + guest_height * 0.08f, guest_height};
+        result.guest = {host_left - 0.02f * width_alone, stacked() ? solo.bottom : height + guest_height * 0.08f, guest_height};
         return result;
     }
-    float left() const { return figure().x + figure().height * sprite_aspect * 0.5f + 24; }
+    float left() const { return stacked() ? 56.0f : figure().x + figure().height * sprite_aspect * 0.5f + 24; }
     float right() const { return width - 56; }
     Rect input() const { return {left(), height - 152, right() - 132, height - 96}; }
     Rect send() const { return {right() - 120, height - 152, right(), height - 96}; }
@@ -491,7 +496,7 @@ struct Layout {
         }
         return rects;
     }
-    float logTop() const { return 128; }
+    float logTop() const { return stacked() ? height * 0.48f : 128.0f; }
     float logBottom(const Chat& chat) const {
         const auto rects = chips(chat);
         return (rects.empty() ? input().top : rects.front().top) - 18;

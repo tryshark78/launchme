@@ -60,6 +60,7 @@ dt::Language Launcher::descriptionLanguage() const {
     case i18n::Language::de: return dt::Language::de;
     case i18n::Language::es: return dt::Language::es;
     case i18n::Language::fr: return dt::Language::fr;
+    case i18n::Language::ru: return dt::Language::ru;
     case i18n::Language::pt_br: return dt::Language::pt_br;
     default: return dt::Language::pl;
     }

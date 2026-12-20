@@ -446,7 +446,7 @@ void Renderer::drawMusicPlayer() {
                 target_->DrawRoundedRectangle(D2D1::RoundedRect(toD2D(bn), 12.0f, 12.0f), solid_.Get(), 1.0f);
                 const float cy = (bn.top + bn.bottom) * 0.5f;
                 desktopGlyph(glyph_search, bn.left + 22.0f, cy, 14.0f, uiAccent(alpha));
-                textLine(std::wstring(tr(L"Szukaj na YouTube: ")) + L"„" + v.query + L"”", bn.left + 40.0f, cy,
+                textLine(std::wstring(tr(L"Szukaj na YouTube: ")) + tr(L"„") + v.query + tr(L"”"), bn.left + 40.0f, cy,
                          bn.right - bn.left - 56.0f, toast_font_.Get(), palette::gray(0.95f, alpha), DWRITE_TEXT_ALIGNMENT_LEADING);
             }
         }
@@ -932,7 +932,7 @@ void Renderer::drawDesktopMusicPlayer() {
                 desktopStroke(bn, 9, uiAccent(0.45f), 1.0f);
                 const float cy = (bn.top + bn.bottom) * 0.5f;
                 desktopGlyph(glyph_search, bn.left + 18.0f, cy, 13.0f, uiAccent(1.0f));
-                textLine(std::wstring(tr(L"Szukaj na YouTube: ")) + L"„" + v.query + L"”", bn.left + 34.0f, cy,
+                textLine(std::wstring(tr(L"Szukaj na YouTube: ")) + tr(L"„") + v.query + tr(L"”"), bn.left + 34.0f, cy,
                          bn.right - bn.left - 48.0f, desktop_button_font_.Get(), palette::text(), DWRITE_TEXT_ALIGNMENT_LEADING);
             }
         }

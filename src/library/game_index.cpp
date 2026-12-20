@@ -60,8 +60,15 @@ std::vector<std::wstring> words(std::wstring_view text) {
     return result;
 }
 int monthNumber(std::wstring_view word) {
+    if (word.size() < 3) return 0;
+    // The accent-insensitive search fold decomposes й into и + a combining mark (май).
+    const auto prefix = lowered(word.substr(0, 3));
+    static constexpr std::wstring_view russian[]{L"янв", L"фев", L"мар", L"апр", L"май", L"июн",
+                                                  L"июл", L"авг", L"сен", L"окт", L"ноя", L"дек"};
+    if (prefix == L"мая") return 5;
+    for (size_t i = 0; i < std::size(russian); ++i)
+        if (prefix == russian[i]) return static_cast<int>(i + 1);
     const auto key = fold(word);
-    if (key.size() < 3) return 0;
     // English, Polish, Portuguese and Spanish names, full or shortened ("lis", "listopada", "Nov",
     // "novembro", "noviembre"): their first three letters.
     static constexpr std::array<std::array<const wchar_t*, 5>, 12> months{{
@@ -181,25 +188,26 @@ std::wstring Date::iso() const {
     return buffer;
 }
 
-std::wstring dateLabel(const Date& date, bool english) {
+std::wstring dateLabel(const Date& date, i18n::Language language) {
     if (!date.known()) return {};
-    static constexpr const wchar_t* en[]{L"Jan", L"Feb", L"Mar", L"Apr", L"May", L"Jun", L"Jul", L"Aug", L"Sep", L"Oct", L"Nov", L"Dec"};
-    static constexpr const wchar_t* of[]{L"stycznia", L"lutego", L"marca", L"kwietnia", L"maja", L"czerwca", L"lipca", L"sierpnia", L"września",
-                                          L"października", L"listopada", L"grudnia"};
-    static constexpr const wchar_t* pl[]{L"styczeń", L"luty", L"marzec", L"kwiecień", L"maj", L"czerwiec", L"lipiec", L"sierpień", L"wrzesień",
-                                          L"październik", L"listopad", L"grudzień"};
+    static constexpr const wchar_t* of[]{trKey(L"stycznia"), trKey(L"lutego"), trKey(L"marca"), trKey(L"kwietnia"), trKey(L"maja"), trKey(L"czerwca"), trKey(L"lipca"), trKey(L"sierpnia"), trKey(L"września"),
+                                          trKey(L"października"), trKey(L"listopada"), trKey(L"grudnia")};
+    static constexpr const wchar_t* pl[]{trKey(L"styczeń"), trKey(L"luty"), trKey(L"marzec"), trKey(L"kwiecień"), trKey(L"maj"), trKey(L"czerwiec"), trKey(L"lipiec"), trKey(L"sierpień"), trKey(L"wrzesień"),
+                                          trKey(L"październik"), trKey(L"listopad"), trKey(L"grudzień")};
     const auto year = std::to_wstring(date.year);
     if (date.month < 1 || date.month > 12) return year;
     const size_t month = static_cast<size_t>(date.month - 1);
-    if (!date.day) return std::wstring(english ? en[month] : pl[month]) + L" " + year;
-    return english ? std::wstring(en[month]) + L" " + std::to_wstring(date.day) + L", " + year
-                   : std::to_wstring(date.day) + L" " + of[month] + L" " + year;
+    const std::wstring name = i18n::translate(date.day ? of[month] : pl[month], language);
+    if (!date.day) return name + L" " + year;
+    if (language == i18n::Language::ru || language == i18n::Language::pl)
+        return std::to_wstring(date.day) + L" " + name + L" " + year;
+    return name + L" " + std::to_wstring(date.day) + L", " + year;
 }
 
-std::wstring releaseLabel(std::wstring_view text, bool english) {
+std::wstring releaseLabel(std::wstring_view text, i18n::Language language) {
     const auto date = parseDate(text);
     if (!date.known() || !date.month || !date.day) return std::wstring(text);
-    return dateLabel(date, english);
+    return dateLabel(date, language);
 }
 
 Date dateFromUnix(uint64_t value) {
@@ -313,16 +321,16 @@ std::wstring canonicalGenre(std::wstring_view name) {
     return std::wstring(name);
 }
 
-std::wstring genreLabel(std::wstring_view name, bool english) {
-    if (english) return std::wstring(name);
-    static const std::pair<std::wstring_view, std::wstring_view> labels[]{
-        {L"action", L"Akcja"}, {L"adventure", L"Przygodowe"}, {L"strategy", L"Strategie"}, {L"casual", L"Swobodne"}, {L"racing", L"Wyścigi"},
-        {L"sports", L"Sportowe"}, {L"indie", L"Niezależne"}, {L"simulation", L"Symulacje"}, {L"massivelymultiplayer", L"MMO"},
-        {L"earlyaccess", L"Wczesny dostęp"}, {L"puzzle", L"Logiczne"}, {L"platformer", L"Platformówki"}, {L"shooter", L"Strzelanki"},
-        {L"fighting", L"Bijatyki"}, {L"arcade", L"Zręcznościowe"}, {L"family", L"Rodzinne"}, {L"board games", L"Planszowe"},
-        {L"boardgames", L"Planszowe"}, {L"card", L"Karciane"}, {L"educational", L"Edukacyjne"}};
+std::wstring genreLabel(std::wstring_view name, i18n::Language language) {
+    if (language != i18n::Language::pl && language != i18n::Language::ru) return std::wstring(name);
+    static const std::pair<std::wstring_view, const wchar_t*> labels[]{
+        {L"action", trKey(L"Akcja")}, {L"adventure", trKey(L"Przygodowe")}, {L"strategy", trKey(L"Strategie")}, {L"casual", trKey(L"Swobodne")}, {L"racing", trKey(L"Wyścigi")},
+        {L"sports", trKey(L"Sportowe")}, {L"indie", trKey(L"Niezależne")}, {L"simulation", trKey(L"Symulacje")}, {L"massivelymultiplayer", trKey(L"MMO")},
+        {L"earlyaccess", trKey(L"Wczesny dostęp")}, {L"puzzle", trKey(L"Logiczne")}, {L"platformer", trKey(L"Platformówki")}, {L"shooter", trKey(L"Strzelanki")},
+        {L"fighting", trKey(L"Bijatyki")}, {L"arcade", trKey(L"Zręcznościowe")}, {L"family", trKey(L"Rodzinne")}, {L"board games", trKey(L"Planszowe")},
+        {L"boardgames", trKey(L"Planszowe")}, {L"card", trKey(L"Karciane")}, {L"educational", trKey(L"Edukacyjne")}};
     const auto key = fold(name);
-    for (const auto& [word, label] : labels) if (key == word) return std::wstring(label);
+    for (const auto& [word, label] : labels) if (key == word) return i18n::translate(label, language);
     return std::wstring(name);
 }
 

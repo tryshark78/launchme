@@ -1,4 +1,5 @@
 #define MINIZ_NO_ZLIB_COMPATIBLE_NAMES
+#include "../i18n/i18n.hpp"
 #include <miniz.h>
 
 #include "updater.hpp"
@@ -91,7 +92,7 @@ bool appImageFile(std::span<const uint8_t> head) {
     return (type == 2 || type == 3) && machine == 62; // ET_EXEC or ET_DYN; EM_X86_64.
 }
 std::wstring failure(std::wstring what, const std::filesystem::path& file) {
-    return what + L" " + file.wstring() + L" (error " + std::to_wstring(errno) + L")";
+    return what + L" " + file.wstring() + tr(L" (błąd ") + std::to_wstring(errno) + L")";
 }
 #endif
 std::wstring oldName(const std::filesystem::path& file) { return file.wstring() + old_suffix; }
@@ -219,42 +220,42 @@ std::string sha256File(const std::filesystem::path& file) {
 std::optional<std::vector<std::filesystem::path>> unpack(const std::filesystem::path& zip, const std::filesystem::path& staging, std::wstring& error) {
     std::error_code ec;
     if (std::filesystem::exists(staging, ec)) std::filesystem::remove_all(staging, ec);
-    if (!std::filesystem::create_directories(staging, ec)) { error = L"Cannot create " + staging.wstring(); return std::nullopt; }
+    if (!std::filesystem::create_directories(staging, ec)) { error = tr(L"Nie można utworzyć ") + staging.wstring(); return std::nullopt; }
     FILE* file = nullptr;
-    if (_wfopen_s(&file, zip.c_str(), L"rb") || !file) { error = L"Cannot open the package"; return std::nullopt; }
+    if (_wfopen_s(&file, zip.c_str(), L"rb") || !file) { error = tr(L"Nie można otworzyć pakietu"); return std::nullopt; }
     struct Close { FILE* f; ~Close() { std::fclose(f); } } close{file};
     const auto size = std::filesystem::file_size(zip, ec);
     mz_zip_archive archive{};
-    if (ec || !mz_zip_reader_init_cfile(&archive, file, size, 0)) { error = L"The package is not a ZIP"; return std::nullopt; }
+    if (ec || !mz_zip_reader_init_cfile(&archive, file, size, 0)) { error = tr(L"Pakiet nie jest archiwum ZIP"); return std::nullopt; }
     struct End { mz_zip_archive* a; ~End() { mz_zip_reader_end(a); } } end{&archive};
     const auto count = mz_zip_reader_get_num_files(&archive);
-    if (count == 0 || count > 2000) { error = L"Unexpected package contents"; return std::nullopt; }
+    if (count == 0 || count > 2000) { error = tr(L"Nieoczekiwana zawartość pakietu"); return std::nullopt; }
     // Every entry checked before anything is written.
     std::vector<std::pair<mz_uint, std::filesystem::path>> entries;
     uint64_t total = 0;
     for (mz_uint i = 0; i < count; ++i) {
         mz_zip_archive_file_stat stat{};
-        if (!mz_zip_reader_file_stat(&archive, i, &stat)) { error = L"Unreadable package entry"; return std::nullopt; }
+        if (!mz_zip_reader_file_stat(&archive, i, &stat)) { error = tr(L"Nieczytelny wpis w pakiecie"); return std::nullopt; }
         std::string name = stat.m_filename;
         if (stat.m_is_directory || name.ends_with('/')) continue;
         auto relative = packagePath(name);
-        if (relative.empty()) { error = L"Unsafe path in the package: " + text_encoding::wideLenient(name); return std::nullopt; }
+        if (relative.empty()) { error = tr(L"Niebezpieczna ścieżka w pakiecie: ") + text_encoding::wideLenient(name); return std::nullopt; }
         total += stat.m_uncomp_size;
-        if (total > 1024ULL * 1024 * 1024) { error = L"The package is too large"; return std::nullopt; }
+        if (total > 1024ULL * 1024 * 1024) { error = tr(L"Pakiet jest za duży"); return std::nullopt; }
         entries.emplace_back(i, std::move(relative));
     }
     if (std::none_of(entries.begin(), entries.end(), [](const auto& e) { return e.second == L"launchme.exe"; })) {
-        error = L"The package has no launchme.exe"; return std::nullopt;
+        error = tr(L"W pakiecie brakuje launchme.exe"); return std::nullopt;
     }
     std::vector<std::filesystem::path> files;
     for (const auto& [index, relative] : entries) {
         const auto target = staging / relative;
         std::filesystem::create_directories(target.parent_path(), ec);
         FILE* out = nullptr;
-        if (_wfopen_s(&out, target.c_str(), L"wb") || !out) { error = L"Cannot write " + target.wstring(); return std::nullopt; }
+        if (_wfopen_s(&out, target.c_str(), L"wb") || !out) { error = tr(L"Nie można zapisać ") + target.wstring(); return std::nullopt; }
         const bool written = mz_zip_reader_extract_to_cfile(&archive, index, out, 0);
         const bool closed = std::fclose(out) == 0;
-        if (!written || !closed) { error = L"Cannot unpack " + relative.wstring(); return std::nullopt; }
+        if (!written || !closed) { error = tr(L"Nie można rozpakować ") + relative.wstring(); return std::nullopt; }
         files.push_back(relative);
     }
     return files;
@@ -263,22 +264,22 @@ std::optional<std::vector<std::filesystem::path>> unpack(const std::filesystem::
 std::optional<std::vector<std::filesystem::path>> unpack(const std::filesystem::path& package, const std::filesystem::path& staging, std::wstring& error) {
     std::error_code ec;
     if (std::filesystem::exists(staging, ec)) std::filesystem::remove_all(staging, ec);
-    if (!std::filesystem::create_directories(staging, ec)) { error = L"Cannot create " + staging.wstring(); return std::nullopt; }
+    if (!std::filesystem::create_directories(staging, ec)) { error = tr(L"Nie można utworzyć ") + staging.wstring(); return std::nullopt; }
     std::ifstream in(package, std::ios::binary);
     std::array<uint8_t, 64> head{};
-    if (!in || !in.read(reinterpret_cast<char*>(head.data()), head.size())) { error = L"Cannot open the package"; return std::nullopt; }
-    if (!appImageFile(head)) { error = L"The package is not an x86-64 AppImage"; return std::nullopt; }
+    if (!in || !in.read(reinterpret_cast<char*>(head.data()), head.size())) { error = tr(L"Nie można otworzyć pakietu"); return std::nullopt; }
+    if (!appImageFile(head)) { error = tr(L"Pakiet nie jest obrazem AppImage x86-64"); return std::nullopt; }
     const auto size = std::filesystem::file_size(package, ec);
-    if (ec || size > 1024ULL * 1024 * 1024) { error = L"The package is too large"; return std::nullopt; }
+    if (ec || size > 1024ULL * 1024 * 1024) { error = tr(L"Pakiet jest za duży"); return std::nullopt; }
     const auto running = appImage();
     const std::filesystem::path name = running ? running->filename() : std::filesystem::path(L"launchme.AppImage");
     const auto target = staging / name;
     if (!std::filesystem::copy_file(package, target, std::filesystem::copy_options::overwrite_existing, ec)) {
-        error = L"Cannot write " + target.wstring(); return std::nullopt;
+        error = tr(L"Nie można zapisać ") + target.wstring(); return std::nullopt;
     }
     std::filesystem::permissions(target, std::filesystem::perms::owner_all | std::filesystem::perms::group_read | std::filesystem::perms::group_exec |
                                  std::filesystem::perms::others_read | std::filesystem::perms::others_exec, ec);
-    if (ec) { error = L"Cannot make " + target.wstring() + L" executable"; return std::nullopt; }
+    if (ec) { error = tr(L"Nie można nadać plikowi ") + target.wstring() + tr(L" uprawnień do uruchamiania"); return std::nullopt; }
     return std::vector<std::filesystem::path>{name};
 }
 #endif
@@ -335,14 +336,14 @@ bool apply(const std::filesystem::path& staging, const std::vector<std::filesyst
             const std::filesystem::path old = oldName(target);
             DeleteFileW(old.c_str()); // A leftover of an earlier update, if no longer in use.
             if (!MoveFileExW(target.c_str(), old.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
-                error = L"Cannot replace " + target.wstring() + L" (error " + std::to_wstring(GetLastError()) + L")";
+                error = tr(L"Nie można zastąpić ") + target.wstring() + tr(L" (błąd ") + std::to_wstring(GetLastError()) + L")";
                 rollback(app, done);
                 return false;
             }
         }
         done.push_back(relative);
         if (!MoveFileExW(staged.c_str(), target.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH | MOVEFILE_COPY_ALLOWED)) {
-            error = L"Cannot install " + target.wstring() + L" (error " + std::to_wstring(GetLastError()) + L")";
+            error = tr(L"Nie można zainstalować ") + target.wstring() + tr(L" (błąd ") + std::to_wstring(GetLastError()) + L")";
             rollback(app, done);
             return false;
         }
@@ -377,14 +378,14 @@ bool apply(const std::filesystem::path& staging, const std::vector<std::filesyst
             std::filesystem::remove(old, ec); // A leftover of an earlier update.
             if (::link(target.c_str(), old.c_str()) != 0 &&
                 !std::filesystem::copy_file(target, old, std::filesystem::copy_options::overwrite_existing, ec)) {
-                error = failure(L"Cannot keep", target);
+                error = failure(tr(L"Nie można zachować"), target);
                 rollback(app, done);
                 return false;
             }
         }
         done.push_back(relative);
         if (::rename(staged.c_str(), target.c_str()) != 0) { // Atomic; the running AppImage stays mapped.
-            error = failure(L"Cannot install", target);
+            error = failure(tr(L"Nie można zainstalować"), target);
             rollback(app, done);
             return false;
         }

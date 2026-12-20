@@ -46,7 +46,7 @@ void Launcher::openKeyboard() {
         if (!textFieldActive()) return;
     }
     if (customEditorOpen() && custom_editor_.fieldEditable()) custom_editor_.field_editing = true;
-    osk::open(keyboard_);
+    osk::open(keyboard_, i18n::language() == i18n::Language::ru);
     audio_.drawer();
     InvalidateRect(hwnd_, nullptr, FALSE);
 }
@@ -72,6 +72,11 @@ void Launcher::keyboardPress(const osk::Key& key) {
         break;
     case osk::Kind::space: onCharacter(L' '); break;
     case osk::Kind::shift: keyboard_.shift = !keyboard_.shift; break;
+    case osk::Kind::alphabet:
+        keyboard_.latin = !keyboard_.latin;
+        keyboard_.symbols = false;
+        osk::focus(keyboard_, keyboard_.row, keyboard_.key);
+        break;
     case osk::Kind::layer:
         keyboard_.symbols = !keyboard_.symbols;
         osk::focus(keyboard_, keyboard_.row, keyboard_.key); // Same position on the other layer.
@@ -153,7 +158,7 @@ void Launcher::autoKeyboard() {
     if (customEditorOpen() || metadataOpen() || artworkOpen() || identifyOpen() || companionOpen()) return; // Her chat: A or X on the field.
     if (libraryDialogOpen() && library_dialog_.page != library_manager_ui::Page::name) return;
     if (customEditorOpen() && custom_editor_.fieldEditable()) custom_editor_.field_editing = true;
-    osk::open(keyboard_);
+    osk::open(keyboard_, i18n::language() == i18n::Language::ru);
     audio_.drawer();
     InvalidateRect(hwnd_, nullptr, FALSE);
 }

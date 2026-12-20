@@ -578,7 +578,7 @@ void Launcher::desktopDrop(const desktop_ui::Entry& entry, const std::vector<std
         desktopSetMember(games, c, true);
         desktop_drop_flash_id_ = target_id;
         desktop_drop_flash_ = 1.0f;
-        showNotification(NotificationKind::launch, std::wstring(tr(L"Dodano do kolekcji „")) + c.name + L"”", subtitle);
+        showNotification(NotificationKind::launch, std::wstring(tr(L"Dodano do kolekcji „")) + c.name + tr(L"”"), subtitle);
     }
 }
 

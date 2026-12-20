@@ -24,7 +24,8 @@ struct LibraryBookmark {
 // A game's switches in Opcje uruchamiania: its launches logged (logs/games/<slug>), HDR on while it runs (Windows),
 // Aurelia's own output of its launches and syncs logged (<time>.aurelia.log beside them), and suspending the game
 // when its bound NFC card is removed (requires Quick Resume).
-namespace launch_flag { inline constexpr unsigned log = 1, hdr = 2, aurelia_log = 4, nfc_suspend = 8, all = log | hdr | aurelia_log | nfc_suspend; }
+namespace launch_flag { inline constexpr unsigned log = 1, hdr = 2, aurelia_log = 4, nfc_suspend = 8,
+    start_steam = 16, start_xbox = 32, clients = start_steam | start_xbox, all = clients | log | hdr | aurelia_log | nfc_suspend; }
 struct LibraryState {
     std::optional<LibraryBookmark> bookmark;
     std::map<std::string, library_view::Options> options;

@@ -15,10 +15,10 @@
 
 namespace description_translation {
 
-enum class Language { pl, en, de, es, fr, pt_br };
-inline constexpr std::array<Language, 6> all{Language::pl, Language::en, Language::de, Language::es, Language::fr, Language::pt_br};
+enum class Language { pl, en, de, es, fr, pt_br, ru };
+inline constexpr std::array<Language, 7> all{Language::pl, Language::en, Language::de, Language::es, Language::fr, Language::pt_br, Language::ru};
 
-std::string_view code(Language language);             // "pl", "en", "de", "es", "fr", "pt-BR" (settings, cache folders).
+std::string_view code(Language language);             // "pl", "en", "de", "es", "fr", "pt-BR", "ru" (settings, cache folders).
 std::optional<Language> fromCode(std::string_view code);
 const wchar_t* nativeName(Language language);         // "Polski", "English", ... (the settings' list).
 const wchar_t* englishName(Language language);        // "Polish", ... (the model's instruction).

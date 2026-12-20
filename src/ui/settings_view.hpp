@@ -137,7 +137,7 @@ enum class Id { font, home_layout, ui_accent, accent, uninstalled, emulation, mu
                    // Media i dane → Źródła grafik: one source on or off (Row::key its slug); TheGamesDB's key.
                    artwork_source, thegamesdb_key, deepl_key,
                    // Interfejs → Tapeta: the picker, back to none, and where it shows.
-                   wallpaper_pick, wallpaper_clear, wallpaper_snitch, wallpaper_menus, wallpaper_artwork, wallpaper_tiles,
+                   wallpaper_menu_music, wallpaper_speed, wallpaper_volume, engine_enabled, engine_exe, engine_find, engine_library, engine_project, wallpaper_pick, wallpaper_clear, wallpaper_snitch, wallpaper_menus, wallpaper_artwork, wallpaper_tiles,
                    // Interfejs → Tryb TV: the special tiles in the first row; the "+" tile (Dodaj grę).
                    home_tiles, add_game_tile,
                    // Opcje układu: PSfive's details under the row; Metro's light theme. Okna: the game menu as a dialog.
@@ -285,7 +285,7 @@ inline constexpr std::array<double, 4> video_volume_levels{0.0, 0.2, 0.45, 0.8};
 // Indexed like AppSettings::GridStyle.
 inline constexpr std::array<const wchar_t*, 3> grid_styles{trKey(L"Kropki"), trKey(L"Linie poziome"), trKey(L"Kratka")};
 // Indexed like AppSettings::TileShape.
-inline constexpr std::array<const wchar_t*, 3> tile_shapes{L"Squircle", trKey(L"Zaokrąglone"), trKey(L"Kwadratowe")};
+inline constexpr std::array<const wchar_t*, 3> tile_shapes{trKey(L"Squircle"), trKey(L"Zaokrąglone"), trKey(L"Kwadratowe")};
 struct CategoryInfo { const wchar_t* title; const wchar_t* description; };
 // Indexed like Category.
 inline constexpr auto categories = std::to_array<CategoryInfo>({

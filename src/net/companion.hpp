@@ -100,6 +100,9 @@ const wchar_t* name(Look look);        // Her name= (character.txt).
 
 // Gemini models offered in Settings (our IDs: the version's dot as a hyphen, geminiModel()).
 struct ModelInfo { const char* id; const wchar_t* label; };
+inline constexpr std::array<ModelInfo, 2> deepseek_models{{
+    {"deepseek-flash", L"DeepSeek Flash"}, {"deepseek-v4-pro", L"DeepSeek V4 Pro"},
+}};
 inline constexpr std::array<ModelInfo, 8> models{{
     {"gemini-3-8-flash", L"Gemini 3.8 Flash"},
     {"gemini-3-7-flash", L"Gemini 3.7 Flash"},
@@ -133,8 +136,8 @@ inline bool grokModel(std::string_view id) { return id.starts_with("grok") || id
 // Who answers for her (Settings → System → Towarzyszka AI → "Dostawca modelu"): Gemini with a
 // Google AI Studio key, Claude with an Anthropic key, Grok with an xAI key, or an Ollama server
 // (local, home network or cloud). Her tools work with all of them.
-enum class Provider { gemini, claude, ollama, xai };
-inline constexpr int provider_count = 4;
+enum class Provider { gemini, claude, ollama, xai, deepseek };
+inline constexpr int provider_count = 5;
 const char* providerKey(Provider provider);
 std::optional<Provider> providerFromKey(std::string_view key);
 const wchar_t* providerName(Provider provider); // "Gemini", "Claude", "Ollama", "xAI"

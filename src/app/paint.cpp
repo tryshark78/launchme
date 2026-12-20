@@ -173,13 +173,13 @@ void Launcher::paint(bool overlay) {
             auto& shown = shown_details_;
             const bool same_source = context.preview ? shown.source == *context.preview : shown.source == GameDetails{};
             if (!shown.valid || shown.key != key || shown.complete != complete || shown.playtime != playtime ||
-                shown.revision != game_index_revision_ || shown.english != i18n::english() || !same_source) {
+                shown.revision != game_index_revision_ || shown.language != i18n::language() || !same_source) {
                 shown.valid = true;
                 shown.key = key;
                 shown.complete = complete;
                 shown.playtime = playtime;
                 shown.revision = game_index_revision_;
-                shown.english = i18n::english();
+                shown.language = i18n::language();
                 shown.source = context.preview ? *context.preview : GameDetails{};
                 shown.details = shown.source;
                 shown.details.playtime_minutes = playtime;
@@ -415,7 +415,7 @@ void Launcher::paint(bool overlay) {
             const auto main_fact = [&](const wchar_t* label, const std::wstring& value) { modal.facts.push_back({tr(label), value.empty() ? L"-" : value}); };
             main_fact(L"Developer", info ? info->developer : std::wstring{});
             main_fact(L"Wydawca", info ? info->publisher : std::wstring{});
-            main_fact(L"Premiera", info && !info->release_date.empty() ? game_index::releaseLabel(info->release_date, i18n::english()) : std::wstring{});
+            main_fact(L"Premiera", info && !info->release_date.empty() ? game_index::releaseLabel(info->release_date, i18n::language()) : std::wstring{});
             main_fact(L"Gatunek", info ? info->genres : std::wstring{});
             if (info) {
                 fact(L"Gracze", info->players);
@@ -541,7 +541,7 @@ void Launcher::paint(bool overlay) {
     }
     if (exit_prompt_ && prompt_kind_ == PromptKind::forget_search) {
         context.prompt_question = std::wstring(tr(L"Usunąć z ostatnich wyszukiwań?")) +
-            (forget_search_ < recent_searches_.size() ? L" „" + recent_searches_[forget_search_] + L"”" : std::wstring{});
+            (forget_search_ < recent_searches_.size() ? L" " + std::wstring(tr(L"„")) + recent_searches_[forget_search_] + tr(L"”") : std::wstring{});
         context.prompt_labels = {std::wstring(tr(L"Usuń")), std::wstring(tr(L"Usuń wszystkie")), std::wstring(tr(L"Anuluj"))};
         context.prompt_body = tr(L"Gry zostają w bibliotece; znika tylko wpis z listy ostatnich wyszukiwań.");
         context.prompt_danger = true;
@@ -663,7 +663,7 @@ void Launcher::paint(bool overlay) {
         context.hero_facts.push_back({tr(L"OSTATNIO GRANE"), desktopPlayedWhen(game.last_played)});
         std::wstring released = info ? info->release_date : std::wstring{};
         if (const auto* own = metadataOverride(game); own && !own->release_date.empty()) released = own->release_date;
-        if (!released.empty()) context.hero_facts.push_back({tr(L"DATA WYDANIA"), game_index::releaseLabel(released, i18n::english())});
+        if (!released.empty()) context.hero_facts.push_back({tr(L"DATA WYDANIA"), game_index::releaseLabel(released, i18n::language())});
         context.hero_platform = activePlatformName(game);
         if (!context.hero_platform.empty()) context.hero_facts.push_back({tr(L"PLATFORMA"), context.hero_platform});
     }
@@ -927,7 +927,7 @@ void Launcher::paint(bool overlay) {
             const auto main_fact = [&](const wchar_t* label, const std::wstring& value) { details_sheet.facts.push_back({tr(label), value.empty() ? L"-" : value}); };
             main_fact(L"Developer", info.developer);
             main_fact(L"Wydawca", info.publisher);
-            main_fact(L"Premiera", info.release_date.empty() ? std::wstring{} : game_index::releaseLabel(info.release_date, i18n::english()));
+            main_fact(L"Premiera", info.release_date.empty() ? std::wstring{} : game_index::releaseLabel(info.release_date, i18n::language()));
             main_fact(L"Gatunek", info.genres);
             fact(L"Gracze", info.players);
             if (info.playtime_minutes && *info.playtime_minutes) fact(L"Czas gry", formatPlaytime(*info.playtime_minutes));
@@ -1063,6 +1063,9 @@ void Launcher::paint(bool overlay) {
         context.launch_animation_seconds = std::chrono::duration<float>(now - *launch_animation_started_).count();
         if (launch_animation_ending_) context.launch_animation_ending = std::chrono::duration<float>(now - *launch_animation_ending_).count();
         context.launch_animation_title = launch_animation_title_;
+        if (home_transition_ == HomeTransition::home) context.launch_status = tr(L"Powrót do biblioteki");
+        else if (home_transition_ == HomeTransition::resume) context.launch_status = tr(L"Wznawianie gry");
+        else if (home_transition_ != HomeTransition::none) context.launch_status = tr(L"Zamykanie gry");
         context.sessions = &game_sessions_;
         // The focused card first: its background and logo are the ones bound in the renderer.
         if (selected_ < cards_.size() && gameKey(cards_[selected_].game) == launch_artwork_key_) context.launch_artwork_index = selected_;

@@ -1,4 +1,5 @@
 #include "companion_weather.hpp"
+#include "../net/companion_ru.hpp"
 #include "json.hpp"
 #include "url_encoding.hpp"
 #include "../platform/text_encoding.hpp"
@@ -38,7 +39,7 @@ std::wstring homeCity(const Character& character) {
 std::wstring geocodeUrl(std::wstring_view city, bool english) {
     // The place's name comes back in the interface's language ("Kraków", "Tokio").
     return L"https://geocoding-api.open-meteo.com/v1/search?name=" + url_encoding::component(city) + L"&count=1&language=" +
-           (english ? L"en" : L"pl") + L"&format=json";
+           (ru::active(english) ? L"ru" : english ? L"en" : L"pl") + L"&format=json";
 }
 
 std::wstring forecastUrl(double lat, double lon) {
@@ -99,21 +100,21 @@ std::optional<Now> parseForecast(std::string_view text) {
 }
 
 std::wstring describe(int code, bool english) {
-    struct Words { int code; const wchar_t* pl; const wchar_t* en; };
+    struct Words { int code; const wchar_t* pl; const wchar_t* en; const wchar_t* russian; };
     static constexpr Words words[]{
-        {0, L"bezchmurnie", L"clear sky"}, {1, L"przeważnie pogodnie", L"mainly clear"}, {2, L"częściowe zachmurzenie", L"partly cloudy"},
-        {3, L"pochmurno", L"overcast"}, {45, L"mgła", L"fog"}, {48, L"mgła z szadzią", L"freezing fog"},
-        {51, L"lekka mżawka", L"light drizzle"}, {53, L"mżawka", L"drizzle"}, {55, L"gęsta mżawka", L"dense drizzle"},
-        {56, L"marznąca mżawka", L"freezing drizzle"}, {57, L"gęsta marznąca mżawka", L"dense freezing drizzle"},
-        {61, L"lekki deszcz", L"light rain"}, {63, L"deszcz", L"rain"}, {65, L"ulewny deszcz", L"heavy rain"},
-        {66, L"marznący deszcz", L"freezing rain"}, {67, L"silny marznący deszcz", L"heavy freezing rain"},
-        {71, L"lekki śnieg", L"light snow"}, {73, L"śnieg", L"snow"}, {75, L"intensywny śnieg", L"heavy snow"}, {77, L"ziarna śniegu", L"snow grains"},
-        {80, L"przelotne opady deszczu", L"rain showers"}, {81, L"przelotne ulewy", L"heavy rain showers"}, {82, L"gwałtowne ulewy", L"violent rain showers"},
-        {85, L"przelotny śnieg", L"snow showers"}, {86, L"intensywne opady śniegu", L"heavy snow showers"},
-        {95, L"burza", L"thunderstorm"}, {96, L"burza z gradem", L"thunderstorm with hail"}, {99, L"silna burza z gradem", L"severe thunderstorm with hail"}};
+        {0, L"bezchmurnie", L"clear sky", L"ясно"}, {1, L"przeważnie pogodnie", L"mainly clear", L"малооблачно"}, {2, L"częściowe zachmurzenie", L"partly cloudy", L"переменная облачность"},
+        {3, L"pochmurno", L"overcast", L"пасмурно"}, {45, L"mgła", L"fog", L"туман"}, {48, L"mgła z szadzią", L"freezing fog", L"изморозь"},
+        {51, L"lekka mżawka", L"light drizzle", L"слабая морось"}, {53, L"mżawka", L"drizzle", L"морось"}, {55, L"gęsta mżawka", L"dense drizzle", L"сильная морось"},
+        {56, L"marznąca mżawka", L"freezing drizzle", L"ледяная морось"}, {57, L"gęsta marznąca mżawka", L"dense freezing drizzle", L"сильная ледяная морось"},
+        {61, L"lekki deszcz", L"light rain", L"небольшой дождь"}, {63, L"deszcz", L"rain", L"дождь"}, {65, L"ulewny deszcz", L"heavy rain", L"сильный дождь"},
+        {66, L"marznący deszcz", L"freezing rain", L"ледяной дождь"}, {67, L"silny marznący deszcz", L"heavy freezing rain", L"сильный ледяной дождь"},
+        {71, L"lekki śnieg", L"light snow", L"небольшой снег"}, {73, L"śnieg", L"snow", L"снег"}, {75, L"intensywny śnieg", L"heavy snow", L"сильный снег"}, {77, L"ziarna śniegu", L"snow grains", L"снежные зёрна"},
+        {80, L"przelotne opady deszczu", L"rain showers", L"кратковременный дождь"}, {81, L"przelotne ulewy", L"heavy rain showers", L"ливень"}, {82, L"gwałtowne ulewy", L"violent rain showers", L"сильный ливень"},
+        {85, L"przelotny śnieg", L"snow showers", L"снег зарядами"}, {86, L"intensywne opady śniegu", L"heavy snow showers", L"сильный снегопад"},
+        {95, L"burza", L"thunderstorm", L"гроза"}, {96, L"burza z gradem", L"thunderstorm with hail", L"гроза с градом"}, {99, L"silna burza z gradem", L"severe thunderstorm with hail", L"сильная гроза с градом"}};
     for (const auto& w : words)
-        if (w.code == code) return english ? w.en : w.pl;
-    return english ? L"changeable" : L"zmiennie";
+        if (w.code == code) return ru::active(english) ? w.russian : english ? w.en : w.pl;
+    return ru::active(english) ? L"переменчивая погода" : english ? L"changeable" : L"zmiennie";
 }
 
 std::wstring text(const Report& report, bool english) {

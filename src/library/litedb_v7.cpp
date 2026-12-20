@@ -1,3 +1,4 @@
+#include "../i18n/i18n.hpp"
 #include "litedb_v7.hpp"
 #include <cstring>
 #include <fstream>
@@ -149,18 +150,18 @@ std::optional<json::Value> bson(std::string_view bytes) {
 
 std::optional<std::string> load(const std::filesystem::path& path, std::wstring& error) {
     std::ifstream input(path, std::ios::binary | std::ios::ate);
-    if (!input) { error = L"Cannot open " + path.filename().wstring() + L" (is Playnite still running?)"; return std::nullopt; }
+    if (!input) { error = tr(L"Nie można otworzyć ") + path.filename().wstring() + tr(L" (czy Playnite nadal działa?)"); return std::nullopt; }
     const auto size = static_cast<uint64_t>(input.tellg());
-    if (size < page_size || size > max_file) { error = path.filename().wstring() + L" is not a Playnite database."; return std::nullopt; }
+    if (size < page_size || size > max_file) { error = path.filename().wstring() + tr(L" nie jest bazą Playnite."); return std::nullopt; }
     std::string bytes(static_cast<size_t>(size), '\0');
     input.seekg(0);
-    if (!input.read(bytes.data(), static_cast<std::streamsize>(size))) { error = L"Cannot read " + path.filename().wstring(); return std::nullopt; }
+    if (!input.read(bytes.data(), static_cast<std::streamsize>(size))) { error = tr(L"Nie można odczytać ") + path.filename().wstring(); return std::nullopt; }
     const auto first = page(bytes, 0);
     if (pageType(first) != header_page || first.substr(header_size, 27) != "** This is a LiteDB file **" || static_cast<uint8_t>(first[header_size + 27]) != 7) {
-        error = path.filename().wstring() + L" is no LiteDB 4 file (a Playnite version this import does not know)."; return std::nullopt;
+        error = path.filename().wstring() + tr(L" nie jest plikiem LiteDB 4 (nieobsługiwana wersja Playnite)."); return std::nullopt;
     }
     const auto salt = first.substr(header_size + 27 + 1 + 10 + 2 + 20, 16);
-    if (salt.find_first_not_of('\0') != std::string_view::npos) { error = path.filename().wstring() + L" is protected by a password."; return std::nullopt; }
+    if (salt.find_first_not_of('\0') != std::string_view::npos) { error = path.filename().wstring() + tr(L" jest zabezpieczony hasłem."); return std::nullopt; }
     return bytes;
 }
 

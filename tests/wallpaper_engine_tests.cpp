@@ -66,6 +66,21 @@ int main(int argc, char** argv) {
     item(other / L"steamapps" / L"common" / L"wallpaper_engine" / L"projects" / L"myprojects" / L"mine",
          R"({"type":"video","file":"mine.mp4","title":"My own"})", L"mine.mp4");
 
+    bool video = false;
+    if (!check(wallpaper_sources::projectMedia(workshop / L"100/project.json", video).filename() == L"ocean.mp4" && video, "project video")) return 21;
+    if (!check(!wallpaper_sources::projectMedia(workshop / L"101/project.json", video).empty() && !video, "scene without preview")) return 22;
+    for (auto id : {L"103", L"104", L"105", L"108", L"109", L"110"})
+        if (!check(wallpaper_sources::projectMedia(workshop / id / L"project.json", video).empty(), "reject invalid project")) return 23;
+
+    write(workshop / L"101/scene.pkg", "packed");
+    write(workshop / L"102/index.html", "page");
+    const auto installed = wallpaper_sources::installedProjects({library, other, library}, {});
+    std::vector<std::wstring> names;
+    for (const auto& asset : installed.assets) names.push_back(asset.title);
+    if (!check(names == std::vector<std::wstring>{L"A Page", L"A Scene", L"Clip 2", L"Clip 10", L"My own", L"Ocean Waves"},
+               "installed video, packed scene and web projects")) return 24;
+    for (const auto& asset : installed.assets)
+        if (!check(!wallpaper_sources::projectMedia(asset.url, video).empty(), "selectable project")) return 25;
     // Videos only, by title (numbers by value), each once though a library is listed twice.
     const auto all = wallpaper_sources::wallpaperEngine(L"", 0, {library, other, library});
     const std::vector<std::wstring> expected{L"Wallpaper Engine · Clip 2", L"Wallpaper Engine · Clip 10", L"Wallpaper Engine · My own", L"Wallpaper Engine · Ocean Waves"};

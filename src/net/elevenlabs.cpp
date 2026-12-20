@@ -1,4 +1,5 @@
 #include "elevenlabs.hpp"
+#include "../net/companion_ru.hpp"
 #include "../platform/ascii_text.hpp"
 #include "../platform/system.hpp"
 #include "json.hpp"
@@ -415,7 +416,18 @@ Sample sample(Persona persona, bool english) {
         {L"Hehe, did you know your unplayed games whisper about you at night? {whispers} I counted every single one!", Emotion::playful},
         {L"{yawns} I'm bored... How much did that game cost? If it was pricey, I'll graciously keep you company.", Emotion::sleepy},
     }};
-    return (english ? english_samples : polish)[static_cast<size_t>(persona)];
+    static constexpr std::array<Sample, companion::persona_count> russian{{
+        {L"Привет! {giggles} Во что сегодня играем? Давай что-нибудь весёлое!", Emotion::excited},
+        {L"Ну и долго ты ещё будешь выбирать? {scoffs} Давай уже играть!", Emotion::angry},
+        {L"Посмотрим, что тут у нас… {whispers} Кажется, я нашла кое-что интересное.", Emotion::playful},
+        {L"Игр опять прибавилось. Начнём с тех, что ты ещё не открывал?", Emotion::cool},
+        {L"Эм… {nervous laugh} У меня есть идея для следующей игры.", Emotion::shy},
+        {L"Рада тебя видеть! {laughs} Давай выберем игру на вечер.", Emotion::smile},
+        {L"Сегодня игру выбираю я. Можешь поблагодарить меня позже!", Emotion::smug},
+        {L"А ты знаешь, о чём шепчутся игры по ночам? {whispers} Я знаю!", Emotion::playful},
+        {L"{yawns} Что там у нас на распродаже?", Emotion::sleepy},
+    }};
+    return (companion::ru::active(english) ? russian : english ? english_samples : polish)[static_cast<size_t>(persona)];
 }
 
 HttpResponse request(const std::wstring& key, const std::wstring& path, const std::string* body) {
@@ -460,7 +472,7 @@ std::string body(const Chunk& chunk, std::string_view model_id, const Settings& 
     auto root = json::object();
     root.properties["text"] = json::string(text_encoding::utf8Lenient(chunk.text));
     root.properties["model_id"] = json::string(std::string(model_id));
-    root.properties["language_code"] = json::string(english ? "en" : "pl");
+    root.properties["language_code"] = json::string(companion::ru::active(english) ? "ru" : english ? "en" : "pl");
     auto values = json::object();
     values.properties["stability"] = json::number(rounded(voice.stability));
     values.properties["similarity_boost"] = json::number(rounded(voice.similarity));

@@ -19,6 +19,10 @@ int LauncherUiTest::screenTransitions(HWND window) {
     message->generation = app.jobs_->generation.load(); message->bytes = *hero;
     app.onCover(std::move(message));
     app.detail_ = 1; app.paint();
+    if (app.renderer_.heroShownForTest()) return 5290;
+    Sleep(2050);
+    app.detail_ = 0; app.paint();
+    app.detail_ = 1; app.paint();
     auto* bitmap = app.renderer_.heroBitmapForTest(app.selected_);
     if (!bitmap || !app.renderer_.heroShownForTest()) return 5201;
     // Start the real async decoder after seeding the visible bitmap. Rebinding

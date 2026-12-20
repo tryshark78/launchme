@@ -1,6 +1,7 @@
 // The global workspace: every part of her mind proposes candidates (drives, bids, goals, episodes,
 // secrets, reciprocity, inner parts...), the most salient few reach the prompt.
 #include "companion_mind_internal.hpp"
+#include "../net/companion_ru.hpp"
 
 #include <algorithm>
 #include <array>
@@ -117,7 +118,8 @@ std::wstring goalStage(const Goal& goal, bool english) {
                                          L"stage 2/3 - you are in the middle of it and hit a funny complication or dilemma",
                                          L"stage 3/3 - the finale: you have a result or an anecdote"};
     const auto stage = static_cast<size_t>(std::clamp(goal.stage, 0, 2));
-    return english ? en[stage] : pl[stage];
+    static constexpr const wchar_t* stages[]{L"этап 1/3 — начало", L"этап 2/3 — первые трудности", L"этап 3/3 — итог"};
+    return ru::active(english) ? stages[stage] : english ? en[stage] : pl[stage];
 }
 
 namespace {
@@ -804,6 +806,16 @@ std::vector<std::string> workspaceSources(std::vector<Candidate> list, float aro
 std::wstring styleText(const Style& style, bool english) {
     if (style.samples < 3) return {};
     std::vector<std::wstring> parts;
+    if (ru::active(english)) {
+        if (style.words < 7) parts.push_back(L"короткие сообщения");
+        else if (style.words > 30) parts.push_back(L"развёрнутые сообщения");
+        if (style.lower > 0.7f) parts.push_back(L"пишет строчными буквами");
+        if (style.laughs > 0.4f) parts.push_back(L"часто шутит");
+        if (style.exclaim > 0.5f) parts.push_back(L"много восклицаний");
+        std::wstring result;
+        for (const auto& part : parts) result += (result.empty() ? L"" : L", ") + part;
+        return result;
+    }
     if (style.words < 7)
         parts.push_back(english ? L"‹he writes|she writes|they write› briefly (about " + std::to_wstring(static_cast<int>(std::lround(style.words))) + L" words) - keep yours short too, no essays"
                                 : L"pisze krótko (ok. " + std::to_wstring(static_cast<int>(std::lround(style.words))) + L" słów) - odpowiadaj zwięźle, bez elaboratów");

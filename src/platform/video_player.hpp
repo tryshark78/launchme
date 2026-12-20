@@ -32,6 +32,9 @@ public:
     bool failed() const { return error_->load(); }
     bool ended() const { return ended_->load(); }
     void setVolume(double volume);
+#ifdef _WIN32
+    void setRate(double rate);
+#endif
     // Holds the picture (and the sound) where it is, decoding nothing meanwhile; false plays on from there.
     void setPaused(bool paused);
     bool paused() const { return paused_; }

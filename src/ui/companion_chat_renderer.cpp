@@ -2,6 +2,7 @@
 // log of messages with links, photos and the roulette, the input with chips, the menu, the photo
 // viewer, the wardrobe, and the reset and question dialogs.
 #include "renderer.hpp"
+#include "../app/companion_labels_ru.hpp"
 #include "desktop_view.hpp"
 #include "renderer_internal.hpp"
 #include "../net/companion_links.hpp"
@@ -170,7 +171,7 @@ void Renderer::drawCompanion() {
     if (view->affinity) drawCompanionAffinity(name_x + 16, cy, enter);
     const auto more = layout.more();
     const auto personas = view->guest && duo > 0.5f ? view->persona + L" & " + view->guest_persona : view->persona;
-    textLine(view->status.empty() ? personas : personas + L" · " + view->status, layout.left(), cy, (chat.archive ? more.right : layout.feed().left - 18) - layout.left(),
+    textLine(view->status.empty() ? personas : personas + L" · " + view->status, layout.left(), layout.stacked() ? 120.0f : cy, (chat.archive || layout.stacked() ? more.right : layout.feed().left - 18) - layout.left(),
              prompt_body_font_.Get(), view->chat->offline && !chat.archive ? palette::danger(0.9f) : palette::muted(), DWRITE_TEXT_ALIGNMENT_TRAILING);
     if (!chat.archive) { // A history page has no menu.
         const auto phone = layout.feed();
@@ -201,7 +202,7 @@ void Renderer::drawCompanion() {
     const auto signature = [&](companion::Look speaker, float left) {
         y -= name_height; content += name_height;
         if (y + name_height >= top - 4 && y <= bottom + 4)
-            textLine(companion::name(speaker), left + 10, y + name_height * 0.5f - 3, 300, friend_section_font_.Get(), tint(speaker, 1));
+            textLine(companion::ru::label(companion::name(speaker)), left + 10, y + name_height * 0.5f - 3, 300, friend_section_font_.Get(), tint(speaker, 1));
     };
     const auto bubble = [&](const std::wstring& value, bool user, bool typing, bool error, companion::Look speaker, bool named,
                             const std::vector<companion::GameMention>& mentions) {
@@ -349,7 +350,7 @@ void Renderer::drawCompanion() {
         textLine(view->chat_note, field.left + 24, (field.top + field.bottom) * 0.5f, field.right - field.left - 48, font, gray(0.62f));
     else if (chat.input.empty()) {
         const auto to = view->guest && !view->guest_leaving ? view->name + tr(L" i ") + view->guest_name : view->name;
-        textLine(std::wstring(tr(L"Napisz do ")) + to + L"…", field.left + 24, (field.top + field.bottom) * 0.5f, field.right - field.left - 48, font, gray(0.6f));
+        textLine(companion::ru::active(true) ? std::wstring(L"Написать сообщение…") : std::wstring(tr(L"Napisz do ")) + to + L"…", field.left + 24, (field.top + field.bottom) * 0.5f, field.right - field.left - 48, font, gray(0.6f));
         if (typing && std::fmod(elapsed_, 1.0f) < 0.6f) fieldText(L"", 0, true, field.left + 22, (field.top + field.bottom - line_height) * 0.5f, 20, line_height, font, gray(0.95f));
     } else {
         // The end of a long message stays visible.
@@ -369,7 +370,7 @@ void Renderer::drawCompanion() {
     // above the figures.
     if (!view->diagnostics.empty()) {
         constexpr float row = 22, padding = 18;
-        const float width = std::min(640.0f, layout.left() - 56 - 24);
+        const float width = std::min(640.0f, layout.stacked() ? layout.right() - 56 : layout.left() - 56 - 24);
         const auto panel = D2D1::RectF(56, 116, 56 + width, 116 + 2 * padding + 8 + row * static_cast<float>(view->diagnostics.size()));
         glassFill(glassPanel(D2D1::RoundedRect(panel, 18, 18)), D2D1::ColorF(0.022f, 0.024f, 0.027f, 0.86f));
         brush(gray(1, 0.12f)); target_->DrawRoundedRectangle(D2D1::RoundedRect(panel, 18, 18), solid_.Get(), 1);

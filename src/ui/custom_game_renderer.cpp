@@ -159,7 +159,7 @@ void Renderer::drawCustomGameEditor() {
         const bool path = index == file_field || index == directory_field;
         const float offset = editing ? std::max(0.0f, caret - visible + 2) : 0.0f;
         std::wstring shown = value;
-        if (!editing && path && full > visible) {
+        if (!editing && path && !value.empty() && full > visible) {
             size_t low = 1, high = value.size(); // Characters dropped from the start.
             while (low < high) {
                 const size_t mid = (low + high) / 2;
@@ -174,7 +174,7 @@ void Renderer::drawCustomGameEditor() {
                 else if (index == arguments_field && ui.launchOptions()) hint = tr(L"Np. -windowed -skipintro");
                 else if (index == dll_field) hint = tr(L"Np. dinput8=n,b;winhttp=n,b");
                 else if (index == wine_field) hint = tr(L"Np. PROTON_USE_WINED3D=1 gamemoderun %command% -dx11");
-                else if (index == meta_release_field) hint = L"RRRR-MM-DD";
+                else if (index == meta_release_field) hint = tr(L"RRRR-MM-DD");
                 else if (index == meta_playtime_field) hint = ui.meta_playtime_note.empty() ? tr(L"Np. 12,5 albo 12:30") : ui.meta_playtime_note.c_str();
                 else if (scriptField(index)) hint = scriptHint(index);
                 else if (index == music_query_field) hint = tr(L"Tytuł i „soundtrack” albo link z YouTube");

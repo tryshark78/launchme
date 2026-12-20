@@ -1,4 +1,5 @@
 #pragma once
+class EngineCapture;
 
 #include "../platform/audio.hpp"
 #include "../platform/handheld.hpp"

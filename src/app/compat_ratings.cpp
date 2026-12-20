@@ -21,7 +21,7 @@ void Launcher::openProtonDb(const Game&) {}
 std::wstring Launcher::protonDbLabel(const Game& game) {
     const auto key = gameKey(game);
     if (key.empty() || !isGame(game)) return {};
-    if (const auto found = protondb_.find(key); found != protondb_.end()) return protondb::label(found->second.summary, i18n::english());
+    if (const auto found = protondb_.find(key); found != protondb_.end()) return protondb::label(found->second.summary, i18n::language());
     if (!protondb_requested_.insert(key).second) return {};
     // Which Steam app it is: its own, else the one umu-database names for the store's game.
     const uint32_t steam = game.source == GameSource::steam ? game.app_id : 0;

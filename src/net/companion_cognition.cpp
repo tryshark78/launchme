@@ -1,4 +1,5 @@
 #include "companion_cognition.hpp"
+#include "../net/companion_ru.hpp"
 #include "companion_characters.hpp"
 #include "companion_chats.hpp"
 #include "json.hpp"
@@ -910,7 +911,11 @@ std::wstring emotionFeelingLabel(Emotion emotion, bool english) {
     }};
     const auto idx = static_cast<size_t>(emotion);
     if (idx >= labels.size()) return {};
-    return english ? labels[idx].en : labels[idx].pl;
+    static constexpr std::array<const wchar_t*, emotion_count> russian{
+        L"Радость", L"Раздражение", L"Грусть", L"Восторг", L"Удивление", L"Задумчивость", L"Самодовольство",
+        L"Смущение", L"Испуг", L"Сонливость", L"Игривость", L"Спокойствие", L"Нежность", L"Веселье",
+        L"Растроганность", L"Замешательство", L"Решимость", L"Дружелюбие", L"Расслабленность", L"Увлечённость игрой"};
+    return ru::active(english) ? russian[idx] : english ? labels[idx].en : labels[idx].pl;
 }
 
 std::vector<std::wstring> dailyReadingQueries(Look look, const Memory& memory, std::wstring_view current_game, bool english, uint32_t seed,

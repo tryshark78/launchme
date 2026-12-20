@@ -32,6 +32,11 @@ std::filesystem::path moduleFolder() {
     return system_info::executablePath().parent_path();
 }
 #endif
+bool localBuild(const std::filesystem::path& directory) {
+    std::error_code ec;
+    const bool marked = std::filesystem::exists((directory.empty() ? moduleFolder() : directory) / L"launchme.local-build", ec);
+    return marked || static_cast<bool>(ec);
+}
 std::wstring megabytes(uint64_t bytes) { return std::to_wstring((bytes + 512 * 1024) / (1024 * 1024)); }
 #ifdef _WIN32
 bool restartInto(const std::filesystem::path& exe) {
@@ -167,6 +172,19 @@ void Launcher::updateFound(uint32_t generation, std::optional<updater::Release> 
         if (manual) showNotification(NotificationKind::error, tr(L"Nie udało się sprawdzić aktualizacji"), tr(L"GitHub nie odpowiada. Spróbuj później."), 0, {NoticeTarget::Action::updates});
     } else if (release && updater::newer(release->version, app_version_)) {
         const auto version = release->version;
+        // Report upstream releases without offering a package that drops local changes.
+        if (localBuild(update_app_dir_)) {
+            update_.available.reset();
+            update_.files.clear();
+            update_.phase = Phase::idle;
+            if (manual || (update_.announced != version && version != settings_.update_skipped))
+                showNotification(NotificationKind::launch, tr(L"Dostępna aktualizacja: Launchme ") + version,
+                                 tr(L"Wersja lokalna. Aby zachować zmiany, połącz kod źródłowy i zbuduj ponownie."));
+            update_.announced = version;
+            if (settingsOpen()) buildSettingsRows();
+            InvalidateRect(hwnd_, nullptr, FALSE);
+            return;
+        }
         if (!update_.available || update_.available->version != version) { update_.files.clear(); if (update_.phase == Phase::ready) update_.phase = Phase::idle; }
         update_.available = std::move(release);
         if (update_.announced != version && (manual || version != settings_.update_skipped)) {
@@ -185,7 +203,7 @@ void Launcher::updateFound(uint32_t generation, std::optional<updater::Release> 
 void Launcher::updateAction() {
     using Phase = UpdateState::Phase;
     if (update_.phase == Phase::checking || update_.phase == Phase::downloading || update_.phase == Phase::installing) return;
-    if (!updateAvailable()) { checkForUpdate(true); return; }
+    if (!updateAvailable() || localBuild(update_app_dir_)) { checkForUpdate(true); return; }
     if (blockingGame()) { // It restarts Launchme: show the blocking list and offer to close or exclude.
         askCloseBlockingGames(BlockedAction::update);
         return;
@@ -297,6 +315,12 @@ void Launcher::updateStaged(uint32_t generation, std::wstring error, std::vector
 void Launcher::installUpdate() {
     using Phase = UpdateState::Phase;
     if (update_.phase != Phase::ready || update_.files.empty() || !update_.available || blockingGame()) return;
+    if (localBuild(update_app_dir_)) {
+        update_.phase = Phase::failed;
+        update_.error = tr(L"Wersja lokalna. Aby zachować zmiany, połącz kod źródłowy i zbuduj ponownie.");
+        if (settingsOpen()) buildSettingsRows();
+        return;
+    }
     update_.phase = Phase::installing;
     const auto app = update_app_dir_.empty() ? moduleFolder() : update_app_dir_;
     const auto& release = *update_.available;
@@ -360,7 +384,7 @@ std::tuple<std::wstring, std::wstring, std::wstring> Launcher::updateRow() const
     case Phase::downloading: {
         const auto fraction = updateFraction();
         help = tr(L"Pobieranie ") + std::to_wstring(static_cast<int>(std::max(0.0f, fraction) * 100)) + L"% · " + megabytes(update_.done) + L" / " +
-               megabytes(update_.available ? update_.available->package_size : 0) + L" MB";
+               megabytes(update_.available ? update_.available->package_size : 0) + tr(L" MB");
         button = tr(L"Pobieranie…");
         break;
     }

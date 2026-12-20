@@ -776,7 +776,7 @@ int LauncherUiTest::companionAppearance(HWND window) {
 // message, the roulette, a suggested game started), her remarks on launcher events, offline lines,
 // and her Settings section with the look previews and characters. A fixture answers as Gemini
 // would; nothing here reaches the network.
-int LauncherUiTest::companionChat(HWND window) {
+int LauncherUiTest::companionChat(HWND window, bool russian) {
     // The test's own Hana and Rin (companion_fixture.hpp; the fixture's guest is Rin), whatever
     // res/companion holds; the built-in list comes back at the end.
     const companion_fixture::Cast cast;
@@ -892,6 +892,16 @@ int LauncherUiTest::companionChat(HWND window) {
     CompanionView view; app.companionView(view);
     if (!view.tile || view.name != L"Hana" || view.key != L"C" || view.persona != L"Himedere") return 7009; // The first by key.
 
+    if (russian) {
+        i18n::setLanguage(i18n::Language::ru);
+        app.companion_.probe = [] { return companion::Probe{}; };
+        app.openCompanion();
+        if (!wait() || seen->calls || !app.companion_.offline || app.companion_.chat.log.empty()) return 9854;
+        settle(300);
+        const auto& text = app.companion_.chat.log.front().text;
+        if (text.find_first_of(L"абвгдеёжзийклмнопрстуфхцчшщъыьэюя") == text.npos || !capture(L"companion-ru.png")) return 9855;
+        return 0;
+    }
     // L2/LT opens the chat; she opens the conversation with nonsense and suggestions.
     PadReading pad{true, L"companion-fixture"}; pad.name = L"DualSense";
     app.controller(pad); // Connection: swallowed.

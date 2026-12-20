@@ -23,8 +23,12 @@ int main() {
         parseAppSettings("music_theme=11\nmusic_track=none\n").music_theme != 0) return 7;
     {
         AppSettings saved; saved.music_theme = 2;
+        saved.companion_provider = AppSettings::CompanionProvider::deepseek;
+        saved.companion_deepseek_model = "deepseek-v4-pro";
         const auto file = std::filesystem::temp_directory_path() / L"launchme-music-track-test.ini";
         if (!saveAppSettings(saved, file) || loadAppSettings(file).music_theme != 2) return 7;
+        const auto loaded = loadAppSettings(file);
+        if (loaded.companion_provider != saved.companion_provider || loaded.companion_deepseek_model != saved.companion_deepseek_model) return 310;
         std::error_code error; std::filesystem::remove(file, error);
     }
     {
@@ -46,7 +50,7 @@ int main() {
         std::filesystem::remove_all(folder, error);
     }
     if (AppSettings{}.ui_sound || AppSettings{}.toast_sound || AppSettings{}.boot_sound ||
-        parseAppSettings("ui_sound=3\n").ui_sound || parseAppSettings("toast_sound=-1\n").toast_sound ||
+        parseAppSettings("ui_sound=3\n").ui_sound || parseAppSettings("ui_sound=4\n").ui_sound || parseAppSettings("toast_sound=-1\n").toast_sound ||
         parseAppSettings("boot_sound=2\n").boot_sound || parseAppSettings("boot_sound=1junk\n").boot_sound ||
         parseAppSettings(" boot_sound = 1 \r\n").boot_sound) return 29; // One built-in start sound ("Brak") is left.
     const auto style = parseDrawerStyle("# appearance\n drawer_opacity = 0.74\r\n"
@@ -446,9 +450,10 @@ int main() {
     using Language = AppSettings::LanguageChoice;
     if (AppSettings{}.language != Language::system || parseAppSettings("language=pl\n").language != Language::pl ||
         parseAppSettings(" language = en \r\n").language != Language::en || parseAppSettings("language=de\n").language != Language::de ||
-        parseAppSettings("language=fr\n").language != Language::fr || parseAppSettings("language=xx\n").language != Language::system ||
+        parseAppSettings("language=fr\n").language != Language::fr || parseAppSettings("language=ru\n").language != Language::ru ||
+        parseAppSettings("language=xx\n").language != Language::system ||
         parseAppSettings("language=en\nlanguage=system\n").language != Language::system) return 11;
-    for (const auto language : {Language::system, Language::pl, Language::en, Language::pt_br, Language::es, Language::de, Language::fr}) {
+    for (const auto language : {Language::system, Language::pl, Language::en, Language::pt_br, Language::es, Language::de, Language::fr, Language::ru}) {
         auto chosen = config; chosen.language = language;
         if (!saveAppSettings(chosen, file) || loadAppSettings(file).language != language) return 12;
     }

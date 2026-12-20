@@ -1,6 +1,7 @@
 // The mind and memory screen of her chat (nodes from her memory, cognition, social model and
 // mind, filters, reveal and deletion) and its telemetry.
 #include "launcher.hpp"
+#include "../app/companion_labels_ru.hpp"
 #include "companion_app_internal.hpp"
 #include "../platform/unix_time.hpp"
 
@@ -164,24 +165,24 @@ std::vector<CompanionView::MindNode> Launcher::companionMindNodes() const {
     const auto* c = companion::character(look);
     const auto now_sec = unix_time::now();
     const auto ago = [&](uint64_t at) -> std::wstring {
-        if (!at || now_sec < at) return en ? L"today" : L"dziś";
+        if (!at || now_sec < at) return tr(L"dziś");
         const uint64_t seconds = now_sec - at, d = seconds / 86400;
-        if (seconds < 3600) return en ? L"just now" : L"przed chwilą";
-        if (seconds < 86400) return std::to_wstring(seconds / 3600) + (en ? L" h ago" : L" h temu");
-        if (en) return d == 1 ? L"yesterday" : std::to_wstring(d) + L" days ago";
-        return d == 1 ? L"wczoraj" : std::to_wstring(d) + L" dni temu";
+        if (seconds < 3600) return tr(L"przed chwilą");
+        if (seconds < 86400) return std::to_wstring(seconds / 3600) + (tr(L" h temu"));
+        if (d == 1) return tr(L"wczoraj");
+        return std::to_wstring(d) + tr(L" dni temu");
     };
 
     // 0: Core node at the center of the sphere (includes her long-term emotional disposition towards the player).
     {
         Node core;
         core.kind = Kind::core;
-        core.label = std::wstring(companion::name(look)) + L" · " + companion::personaName(companionPersonaOf(look));
-        core.when = core.category = en ? L"Personality core" : L"Rdzeń osobowości";
-        core.detail = c ? (en ? (c->card_en.empty() ? c->card_pl : c->card_en) : c->card_pl) : core.label;
+        core.label = std::wstring(companion::ru::label(companion::name(look))) + L" · " + companion::personaName(companionPersonaOf(look));
+        core.when = core.category = tr(L"Rdzeń osobowości");
+        core.detail = c ? (companion::ru::label(c->card(en))) : core.label;
         if (companion_.cognition) {
             if (const auto disp = companion_.cognition->dispositionOf(look_key); !disp.empty())
-                core.detail += (en ? L" · Attitude towards you: " : L" · Nastawienie do ciebie: ") + disp;
+                core.detail += (tr(L" · Nastawienie do ciebie: ")) + disp;
         }
         if (!companion_.mood.empty()) core.detail += L" · " + trimmed(companion_.mood);
         core.x = 0; core.y = 0; core.z = 0; core.weight = 1.6f; core.parent = 0;
@@ -206,8 +207,8 @@ std::vector<CompanionView::MindNode> Launcher::companionMindNodes() const {
         return clean + L"…";
     };
 
-    const std::wstring stm_tier = en ? L"Short-term" : L"Pamięć krótkotrwała";
-    const std::wstring ltm_tier = en ? L"Long-term" : L"Pamięć długotrwała";
+    const std::wstring stm_tier = tr(L"Pamięć krótkotrwała");
+    const std::wstring ltm_tier = tr(L"Pamięć długotrwała");
 
     // Shell 1 (radius 0.45): Active session, her inner thoughts (<mysl>) and recent online readings (Short-term / Working memory).
     std::vector<Node> context_nodes;
@@ -236,20 +237,20 @@ std::vector<CompanionView::MindNode> Launcher::companionMindNodes() const {
         for (auto it = self->feelings.rbegin(); it != self->feelings.rend() && shown < 16; ++it, ++shown) {
             const auto& info = companion::feelingInfo(it->kind);
             Node item; item.kind = Kind::feeling; item.feeling = it->kind; item.emotion = info.sprite;
-            item.label = item.feeling_label = en ? info.en : info.pl;
-            item.category = en ? L"Named feeling" : L"Nazwane uczucie";
+            item.label = item.feeling_label = en ? companion::ru::label(info.en) : info.pl;
+            item.category = tr(L"Nazwane uczucie");
             item.detail = item.label;
-            if (it->intensity) item.detail += (en ? L" · Model-rated intensity: " : L" · Natężenie według modelu: ") + std::to_wstring(static_cast<int>(*it->intensity * 100)) + L"%";
-            else item.detail += en ? L" · Intensity not specified" : L" · Natężenie niepodane";
+            if (it->intensity) item.detail += (tr(L" · Natężenie według modelu: ")) + std::to_wstring(static_cast<int>(*it->intensity * 100)) + L"%";
+            else item.detail += tr(L" · Natężenie niepodane");
             if (!it->reason.empty()) item.detail += L" - " + it->reason;
-            if (it->inferred) item.detail += en ? L" (recognized from an older text label)" : L" (rozpoznane ze starszego opisu tekstowego)";
+            if (it->inferred) item.detail += tr(L" (rozpoznane ze starszego opisu tekstowego)");
             item.memory_tier = now_sec <= it->at + 45 * 60 ? stm_tier : ltm_tier;
             item.when = ago(it->at); item.entry_at = it->at; item.parent = 0; item.weight = 1.3f;
             context_nodes.push_back(std::move(item));
         }
         if (!self->felt.empty() && (self->feelings.empty() || self->felt_at > self->feelings.back().at)) {
             Node item; item.kind = Kind::feeling; item.label = item.detail = self->felt;
-            item.category = en ? L"Feeling (text description)" : L"Uczucie (opis tekstowy)";
+            item.category = tr(L"Uczucie (opis tekstowy)");
             item.when = ago(self->felt_at); item.entry_at = self->felt_at; item.memory_tier = stm_tier;
             item.feeling = companion::feelingFromText(self->felt); item.weight = 1.3f;
             context_nodes.push_back(std::move(item));
@@ -259,9 +260,9 @@ std::vector<CompanionView::MindNode> Launcher::companionMindNodes() const {
         Node item;
         item.kind = Kind::context;
         item.label = companion_.last_session->titles.front();
-        item.when = item.category = en ? L"Last session" : L"Ostatnia sesja";
+        item.when = item.category = tr(L"Ostatnia sesja");
         item.memory_tier = stm_tier;
-        item.detail = (en ? L"Played for " : L"Sesja gry: ") + std::to_wstring(companion_.last_session->minutes) + L" min - " + item.label;
+        item.detail = (tr(L"Sesja gry: ")) + std::to_wstring(companion_.last_session->minutes) + L" min - " + item.label;
         item.weight = 1.25f;
         item.parent = 0;
         context_nodes.push_back(std::move(item));
@@ -278,7 +279,7 @@ std::vector<CompanionView::MindNode> Launcher::companionMindNodes() const {
             Node item;
             item.kind = Kind::thought;
             item.label = shortLabel(th.text);
-            item.category = en ? L"Hidden thought" : L"Ukryta myśl";
+            item.category = tr(L"Ukryta myśl");
             item.memory_tier = stm_tier;
             item.emotion = th.emotion;
             item.feeling_label = companion::cognition::emotionFeelingLabel(th.emotion, en);
@@ -299,10 +300,10 @@ std::vector<CompanionView::MindNode> Launcher::companionMindNodes() const {
             Node item;
             item.kind = Kind::reading;
             item.label = rd.topic.empty() ? shortLabel(rd.summary) : shortLabel(rd.topic);
-            item.category = rd.asked ? (en ? L"Looked up for you" : L"Sprawdziła dla ciebie") : (en ? L"Searched online" : L"Szukała w sieci");
+            item.category = rd.asked ? (tr(L"Sprawdziła dla ciebie")) : (tr(L"Szukała w sieci"));
             item.memory_tier = stm_tier;
             item.when = ago(rd.at);
-            item.detail = rd.topic.empty() ? rd.summary : (en ? L"Searched: " : L"Szukała: ") + rd.topic + L" - " + rd.summary;
+            item.detail = rd.topic.empty() ? rd.summary : (tr(L"Szukała: ")) + rd.topic + L" - " + rd.summary;
             item.weight = 1.15f;
             item.parent = 0;
             item.deletable = true;
@@ -347,7 +348,7 @@ std::vector<CompanionView::MindNode> Launcher::companionMindNodes() const {
             Node item;
             item.kind = Kind::reflection;
             item.label = shortLabel(sc.text);
-            item.category = en ? L"Causal schema" : L"Schemat przyczynowy";
+            item.category = tr(L"Schemat przyczynowy");
             item.memory_tier = ltm_tier;
             item.when = ago(sc.at);
             item.detail = sc.text;
@@ -363,10 +364,10 @@ std::vector<CompanionView::MindNode> Launcher::companionMindNodes() const {
             Node item;
             item.kind = Kind::reflection;
             item.label = shortLabel(ref.text);
-            item.category = en ? L"Her intuition" : L"Wniosek o tobie";
+            item.category = tr(L"Wniosek o tobie");
             item.memory_tier = ltm_tier;
             item.when = ago(ref.at);
-            item.detail = ref.text + (ref.evolved_from.empty() ? L"" : (en ? L" (earlier: " : L" (wcześniej: ") + ref.evolved_from + L")");
+            item.detail = ref.text + (ref.evolved_from.empty() ? L"" : (tr(L" (wcześniej: ")) + ref.evolved_from + L")");
             item.weight = 1.3f;
             item.parent = 0;
             item.deletable = true;
@@ -382,9 +383,9 @@ std::vector<CompanionView::MindNode> Launcher::companionMindNodes() const {
             Node item;
             item.kind = Kind::note;
             item.label = shortLabel(notes[i].text);
-            item.category = notes[i].important ? (en ? L"Key memory" : L"Ważne wspomnienie")
-                          : knower && knower->hearsay ? (en ? L"Gossip about you" : L"Plotka o tobie")
-                                                      : (en ? L"Note about you" : L"Notatka o tobie");
+            item.category = notes[i].important ? (tr(L"Ważne wspomnienie"))
+                          : knower && knower->hearsay ? (tr(L"Plotka o tobie"))
+                                                      : (tr(L"Notatka o tobie"));
             item.memory_tier = ltm_tier;
             if (const auto em = companion::emotionFromKey(notes[i].emotion)) {
                 item.emotion = *em;
@@ -392,12 +393,12 @@ std::vector<CompanionView::MindNode> Launcher::companionMindNodes() const {
             } else if (const auto feeling = companion::feelingFromKey(notes[i].emotion)) {
                 item.feeling = *feeling;
                 const auto& info = companion::feelingInfo(*feeling);
-                item.emotion = info.sprite; item.feeling_label = en ? info.en : info.pl;
+                item.emotion = info.sprite; item.feeling_label = en ? companion::ru::label(info.en) : info.pl;
             }
             item.when = ago(notes[i].at);
             item.detail = notes[i].text;
             if (!notes[i].feeling.empty() && (notes[i].look.empty() || notes[i].look == look_key))
-                item.detail += (en ? L" - How she felt: " : L" - Jak się poczuła: ") + notes[i].feeling;
+                item.detail += (tr(L" - Jak się poczuła: ")) + notes[i].feeling;
             item.weight = notes[i].important ? 1.35f : 1.1f;
             item.parent = 0;
             item.deletable = true;
@@ -419,7 +420,7 @@ std::vector<CompanionView::MindNode> Launcher::companionMindNodes() const {
             Node item;
             item.kind = Kind::summary;
             item.label = shortLabel(sum.text);
-            item.category = sum.important ? (en ? L"Key memory" : L"Ważne wspomnienie") : (en ? L"Chat memory" : L"Wspomnienie rozmowy");
+            item.category = sum.important ? (tr(L"Ważne wspomnienie")) : (tr(L"Wspomnienie rozmowy"));
             item.memory_tier = ltm_tier;
             item.when = ago(sum.at);
             item.detail = sum.text;
@@ -435,10 +436,10 @@ std::vector<CompanionView::MindNode> Launcher::companionMindNodes() const {
             Node item;
             item.kind = Kind::pick;
             item.label = pick.title;
-            item.category = en ? L"Suggested game" : L"Polecona gra";
+            item.category = tr(L"Polecona gra");
             item.memory_tier = now_sec <= pick.at + 3 * 86400 ? stm_tier : ltm_tier;
             item.when = ago(pick.at);
-            item.detail = (en ? L"Suggested game: " : L"Polecona gra: ") + pick.title;
+            item.detail = (tr(L"Polecona gra: ")) + pick.title;
             item.weight = 0.95f;
             item.parent = 0;
             item.deletable = true;
@@ -452,9 +453,9 @@ std::vector<CompanionView::MindNode> Launcher::companionMindNodes() const {
             Node item;
             item.kind = Kind::taste;
             item.label = L"+ " + c->likes[i];
-            item.when = item.category = en ? L"Loved tag" : L"Ulubiony tag";
+            item.when = item.category = tr(L"Ulubiony tag");
             item.memory_tier = ltm_tier;
-            item.detail = (en ? L"She loves games tagged with: " : L"Uwielbia gry z tagiem: ") + c->likes[i];
+            item.detail = (tr(L"Uwielbia gry z tagiem: ")) + c->likes[i];
             item.weight = 0.9f;
             item.parent = 0;
             outer_nodes.push_back(std::move(item));
@@ -463,9 +464,9 @@ std::vector<CompanionView::MindNode> Launcher::companionMindNodes() const {
             Node item;
             item.kind = Kind::taste;
             item.label = L"− " + c->dislikes[i];
-            item.when = item.category = en ? L"Disliked tag" : L"Nielubiany tag";
+            item.when = item.category = tr(L"Nielubiany tag");
             item.memory_tier = ltm_tier;
-            item.detail = (en ? L"She avoids games tagged with: " : L"Nie przepada za tagiem: ") + c->dislikes[i];
+            item.detail = (tr(L"Nie przepada za tagiem: ")) + c->dislikes[i];
             item.weight = 0.85f;
             item.parent = 0;
             outer_nodes.push_back(std::move(item));
@@ -566,11 +567,13 @@ CompanionView::MindTelemetry Launcher::companionMindTelemetry() const {
     const auto look_key = std::string(companion::lookKey(look));
     const bool en = english();
     if (const auto* c = companion::character(look)) {
-        const auto card = en ? (c->card_en.empty() ? c->card_pl : c->card_en) : c->card_pl;
-        const auto about = c->about(en, false);
+        const auto card = companion::ru::label(c->card(en));
+        const auto about = companion::ru::bio(c->key, c->about(en, false));
         tel.bio = about.empty() ? card : card + L" - " + about;
         tel.likes = c->likes;
         tel.dislikes = c->dislikes;
+        for (auto& tag : tel.likes) tag = companion::ru::label(tag);
+        for (auto& tag : tel.dislikes) tag = companion::ru::label(tag);
     }
     const int64_t pts = companion_.affinity ? companion::affinity::pointsOf(companion_.affinity->points, look_key) : 0;
     const int lvl = companion::affinity::level(pts);
@@ -608,7 +611,7 @@ CompanionView::MindTelemetry Launcher::companionMindTelemetry() const {
     // Her hidden thought there is masked too until the player clicks the bar.
     tel.live_busy = companion_.busy;
     if (companion_.busy) {
-        tel.live_thought_kind = en ? L"Thinking now…" : L"Teraz myśli…";
+        tel.live_thought_kind = tr(L"Teraz myśli…");
         if (!companion_.heard.empty()) {
             const auto parsed = companion::parseText(companion_.heard);
             tel.live_hidden = !parsed.subconscious.empty();
@@ -617,10 +620,10 @@ CompanionView::MindTelemetry Launcher::companionMindTelemetry() const {
         // Her curiosity for this reply, decided as he wrote: she is about to ask back or carry the talk on.
         if (tel.live_thought.empty() && companion_.mind)
             if (const auto* self = companion_.mind->find(look_key); self && self->urge.move != companion::CuriousMove::none)
-                tel.live_thought = self->urge.move == companion::CuriousMove::clarify ? (en ? L"Wants to ask what you meant…" : L"Chce dopytać, co ‹miałeś|miałaś› na myśli…")
-                                                                                     : (en ? L"Wants to carry the talk on…" : L"Chce sama pociągnąć rozmowę…");
+                tel.live_thought = self->urge.move == companion::CuriousMove::clarify ? (tr(L"Chce dopytać, co ‹miałeś|miałaś› na myśli…"))
+                                                                                     : (tr(L"Chce sama pociągnąć rozmowę…"));
         if (tel.live_thought.empty())
-            tel.live_thought = en ? L"Formulating a reply…" : L"Formułuje odpowiedź…";
+            tel.live_thought = tr(L"Formułuje odpowiedź…");
         tel.live_masked = tel.live_hidden && !companion_.chat.mind_live_revealed;
     }
     return tel;

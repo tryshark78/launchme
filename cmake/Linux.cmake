@@ -23,7 +23,7 @@ FetchContent_Declare(miniz GIT_REPOSITORY https://github.com/richgel999/miniz.gi
 FetchContent_MakeAvailable(miniz)
 include(cmake/QrCode.cmake)
 
-set(LAUNCHME_I18N_SOURCES src/i18n/i18n.cpp src/i18n/strings_en.cpp src/i18n/strings_pt_br.cpp src/i18n/strings_es.cpp src/i18n/strings_de.cpp src/i18n/strings_fr.cpp)
+set(LAUNCHME_I18N_SOURCES src/i18n/i18n.cpp src/i18n/strings_en.cpp src/i18n/strings_pt_br.cpp src/i18n/strings_es.cpp src/i18n/strings_de.cpp src/i18n/strings_fr.cpp src/i18n/strings_ru.cpp)
 
 function(launchme_target_defaults name)
     target_compile_features(${name} PRIVATE cxx_std_20)

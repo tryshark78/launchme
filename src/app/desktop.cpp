@@ -454,11 +454,11 @@ void Launcher::rebuildDesktop(bool preserve_background) {
         requestArt(tile, CoverMessage::Kind::badge);
     }
     std::erase_if(desktop_marked_, [&](const std::string& key) { return std::find(desktop_keys_.begin(), desktop_keys_.end(), key) == desktop_keys_.end(); });
-    // The focus: the game restored from the last session, the same game, else the nearest place.
-    size_t focus = std::min(selected_, cards_.empty() ? size_t{0} : cards_.size() - 1);
+    // Keep the first tile through startup scans. After input, follow the selected game.
+    size_t focus = !input_seen_ ? 0 : std::min(selected_, cards_.empty() ? size_t{0} : cards_.size() - 1);
     bool restored = false;
     for (const auto* wanted : {&desktop_restore_key_, &desktop_focus_key_}) {
-        if (wanted->empty()) continue;
+        if (!input_seen_ || wanted->empty()) continue;
         const auto found = std::find(desktop_keys_.begin(), desktop_keys_.end(), *wanted);
         if (found == desktop_keys_.end()) continue;
         focus = static_cast<size_t>(found - desktop_keys_.begin());
@@ -1031,7 +1031,7 @@ void Launcher::desktopView(desktop_ui::View& view) {
         const auto rows = view.rows;
         if (desktop_drag_.drop_row >= 0 && desktop_drag_.drop_row < static_cast<int>(rows.size()) && rows[desktop_drag_.drop_row].entry >= 0) {
             view.drag_valid = true;
-            view.drag_label = std::wstring(tr(L"Dodaj do „")) + desktop_entries_[static_cast<size_t>(rows[desktop_drag_.drop_row].entry)].title + L"”";
+            view.drag_label = std::wstring(tr(L"Dodaj do „")) + desktop_entries_[static_cast<size_t>(rows[desktop_drag_.drop_row].entry)].title + tr(L"”");
         } else view.drag_label = tr(L"Upuść na kolekcję lub Ulubione");
     }
     // Empty grid: why, and what helps.
@@ -1039,7 +1039,7 @@ void Launcher::desktopView(desktop_ui::View& view) {
         auto& empty = view.empty;
         if (!trimmed(desktop_query_).empty()) {
             empty.icon = glyph::search;
-            empty.title = std::wstring(tr(L"Brak wyników dla „")) + trimmed(desktop_query_) + L"”";
+            empty.title = std::wstring(tr(L"Brak wyników dla „")) + trimmed(desktop_query_) + tr(L"”");
             empty.body = tr(L"Sprawdź pisownię albo wpisz gatunek lub tag.");
             empty.primary = tr(L"Wyczyść wyszukiwanie");
             if (desktop_section_ != "all") empty.secondary = tr(L"Szukaj we wszystkich grach");

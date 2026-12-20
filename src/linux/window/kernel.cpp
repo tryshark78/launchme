@@ -294,6 +294,7 @@ LANGID GetUserDefaultUILanguage() {
     if (language == "es") return 0x0C0A;
     if (language == "de") return 0x0407;
     if (language == "fr") return 0x040C;
+    if (language == "ru") return 0x0419;
     return 0x0409;
 }
 

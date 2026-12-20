@@ -3,6 +3,7 @@
 // (protondb.com/api/v1/reports/summaries/<id>.json) and Valve's Steam Deck compatibility
 // (store.steampowered.com/saleaction/ajaxgetdeckappcompatibilityreport). Both cached for three days in
 // <cache>/protondb/<id>.json; the network goes through an injectable getter. Portable.
+#include "../i18n/i18n.hpp"
 #include <cstdint>
 #include <filesystem>
 #include <functional>
@@ -36,6 +37,9 @@ using Get = std::function<HttpResponse(const std::wstring& url)>;
 std::optional<Summary> fetch(uint32_t app, const Get& get);
 
 // "ProtonDB: Gold · Steam Deck: Verified" (English or Polish); empty when nothing is known.
-std::wstring label(const Summary& summary, bool english);
+std::wstring label(const Summary& summary, i18n::Language language);
+inline std::wstring label(const Summary& summary, bool english) {
+    return label(summary, english ? i18n::Language::en : i18n::Language::pl);
+}
 std::wstring page(uint32_t app); // https://www.protondb.com/app/<id>
 }

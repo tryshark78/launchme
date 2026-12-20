@@ -10,8 +10,8 @@
 
 namespace {
 std::wstring megabytes(uint64_t bytes) {
-    if (bytes < 1024 * 1024) return std::to_wstring((bytes + 1023) / 1024) + L" KB";
-    return std::to_wstring((bytes + 512 * 1024) / (1024 * 1024)) + L" MB";
+    if (bytes < 1024 * 1024) return std::to_wstring((bytes + 1023) / 1024) + tr(L" KB");
+    return std::to_wstring((bytes + 512 * 1024) / (1024 * 1024)) + tr(L" MB");
 }
 std::filesystem::path programFolder() {
     wchar_t exe[32768]{};

@@ -235,12 +235,24 @@
     float launch_progress_ = 0;
     float launch_age_ = 0;
     bool pending_launch_ = false;
+#ifdef _WIN32
+    unsigned waiting_clients_ = 0;
+    ULONGLONG client_deadline_ = 0, client_poll_ = 0, clients_ready_ = 0;
+#endif
     Game pending_game_;
     std::string launch_played_key_; // Focused in Recent once the cover animation ends.
     std::string launch_artwork_key_;
     std::optional<std::chrono::steady_clock::time_point> launch_animation_started_;
     std::optional<std::chrono::steady_clock::time_point> launch_animation_ending_; // Its fade-out began.
     bool launch_animation_rested_ = false; // Another window (the game) was in front: it rests behind it.
+    enum class HomeTransition { none, home, resume, closing, waiting };
+    HomeTransition home_transition_ = HomeTransition::none;
+    std::optional<GameWindow> home_game_;
+    Game next_home_game_;
+    bool next_home_steam_ = false;
+    void controllerHome();
+    bool switchHomeGame(const Game& game, bool via_steam);
+    void tickHomeTransition(float age);
     std::wstring launch_animation_title_;
     RECT previous_rect_{};
     std::chrono::steady_clock::time_point enter_started_{};
@@ -393,7 +405,8 @@
     // when what they are made from changes: the details read (compared whole), the play time, the
     // game index's revision, the language.
     struct ShownDetails {
-        bool valid = false, complete = false, english = false;
+        bool valid = false, complete = false;
+        i18n::Language language = i18n::Language::pl;
         std::string key;
         GameDetails source, details;
         std::optional<uint32_t> playtime;

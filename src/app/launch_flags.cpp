@@ -12,9 +12,9 @@
 namespace {
 std::wstring duration(uint64_t ms) {
     const uint64_t minutes = ms / 60000;
-    if (minutes >= 60) return std::to_wstring(minutes / 60) + L" h " + std::to_wstring(minutes % 60) + L" min";
-    if (minutes) return std::to_wstring(minutes) + L" min";
-    return std::to_wstring(ms / 1000) + L" s";
+    if (minutes >= 60) return std::to_wstring(minutes / 60) + tr(L" h ") + std::to_wstring(minutes % 60) + tr(L" min");
+    if (minutes) return std::to_wstring(minutes) + tr(L" min");
+    return std::to_wstring(ms / 1000) + tr(L" s");
 }
 }
 

@@ -142,6 +142,11 @@ void Launcher::onCover(std::unique_ptr<CoverMessage> cover) {
     // The desktop grid binds only around its view (thousands of cards; a card scrolled away is
     // bound again from art_ when it returns) and a cover only where it stands in for a poster.
     const bool desktop = desktopActive();
+    if (launchAnimationActive() && cover->kind == CoverMessage::Kind::hero && cover->key == launch_artwork_key_) {
+        for (size_t i = 0; i < cards_.size(); ++i)
+            if (i != selected_ && gameKey(cards_[i].game) == cover->key)
+                renderer_.setHero(i, asset.hero, asset.hero_tone, true, asset.hero_focus);
+    }
     const auto range = desktop ? desktopArtRange() : DesktopArtRange{};
     const uint32_t edge = desktop ? desktopArtEdge() : 0;
     if (desktop && cover->kind == CoverMessage::Kind::cover && desktopCellKind() == CoverMessage::Kind::cover) // Squares: the cover is the cell's art.

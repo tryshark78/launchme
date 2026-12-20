@@ -37,7 +37,7 @@ inline uint64_t settingsToggleKey(const settings_ui::Row& row) {
 
 // "1 gra", "3 gry", "12 gier" (English: games).
 inline std::wstring gamesLabel(size_t n) {
-    return std::to_wstring(n) + (n == 1 ? tr(L" gra") : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? tr(L" gry") : tr(L" gier"));
+    return std::to_wstring(n) + i18n::countForm(n, trKey(L" gra"), trKey(L" gry"), trKey(L" gier"));
 }
 // A search query without the spaces around it.
 inline std::wstring trimmedQuery(const std::wstring& text) { return std::wstring(ascii_text::trim(text, L" ")); }

@@ -46,6 +46,7 @@ std::string claudeBody(const Connection& connection, const Request& request) {
     out += "]";
     if (request.tools && !request.tools->declarations.empty())
         out += ",\"tools\":" + claudeTools(request.tools->declarations) + ",\"tool_choice\":{\"type\":\"" + (request.tools_off ? "none" : "auto") + "\"}";
+    if (connection.provider == Provider::deepseek) out += ",\"thinking\":{\"type\":\"disabled\"}";
     return out + "}";
 }
 

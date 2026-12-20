@@ -14,13 +14,14 @@
 namespace description_translation {
 namespace {
 struct Info { Language language; std::string_view code; const wchar_t* native; const wchar_t* english; std::string_view deepl; };
-constexpr std::array<Info, 6> infos{{
+constexpr std::array<Info, all.size()> infos{{
     {Language::pl, "pl", L"Polski", L"Polish", "PL"},
     {Language::en, "en", L"English", L"English", "EN-US"},
     {Language::de, "de", L"Deutsch", L"German", "DE"},
     {Language::es, "es", L"Español", L"Spanish", "ES"},
     {Language::fr, "fr", L"Français", L"French", "FR"},
     {Language::pt_br, "pt-BR", L"Português (Brasil)", L"Brazilian Portuguese", "PT-BR"},
+    {Language::ru, "ru", L"Русский", L"Russian", "RU"},
 }};
 const Info& info(Language language) {
     for (const auto& item : infos) if (item.language == language) return item;
@@ -52,6 +53,7 @@ const std::unordered_map<std::wstring, Language>& markers() {
 }
 // Letters that give a language away (half a word each).
 std::optional<Language> letterOf(wchar_t ch) {
+    if ((ch >= L'А' && ch <= L'я') || ch == L'ё' || ch == L'Ё') return Language::ru;
     switch (ch) {
     case L'ą': case L'ć': case L'ę': case L'ł': case L'ń': case L'ś': case L'ź': case L'ż':
     case L'Ą': case L'Ć': case L'Ę': case L'Ł': case L'Ń': case L'Ś': case L'Ź': case L'Ż': return Language::pl;

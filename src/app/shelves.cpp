@@ -714,7 +714,8 @@ void Launcher::rebuildCards(bool preserve_background) {
     // The same list rebuilt keeps the focus on its game. On a home shelf too: buildShelves makes the rows
     // afresh (their remembered place back at the first tile), and a download's start or end rebuilds them
     // while the player stays on a game; jumping away and back made its logo and summary fade in again.
-    if (same_list && !old_focus.empty())
+    if (startup_hold_ && homeUntouched()) selected_ = categories_[category_].selected = 0;
+    else if (same_list && !old_focus.empty())
         if (const auto kept = std::find(keys.begin(), keys.end(), old_focus); kept != keys.end()) {
             selected_ = static_cast<size_t>(kept - keys.begin());
             if (screen_ == ScreenMode::shelves) categories_[category_].selected = selected_;

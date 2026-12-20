@@ -1,7 +1,7 @@
 // Tłumacz opisy gier (src/library/description_translation.cpp): telling a text's language, the cache under its
 // fingerprint, DeepL's request and answers, and the model's answer cleaned. No network.
 // A run on the real DeepL (nothing is checked, the key comes from DEEPL_API_KEY):
-//   description_translation_tests --live [pl|en|de|es|fr|pt-BR]
+//   description_translation_tests --live [pl|en|de|es|fr|pt-BR|ru]
 // and --store-key saves DEEPL_API_KEY as Launchme's DeepL key (Klucze usług).
 #include "../src/library/description_translation.hpp"
 #include "../src/platform/system.hpp"
@@ -70,6 +70,9 @@ int main(int argc, char** argv) {
     // Codes and names.
     if (code(Language::pt_br) != "pt-BR" || fromCode("pt-BR") != Language::pt_br || fromCode("xx") || deeplTarget(Language::en) != "EN-US")
         return fail(1, "codes");
+    constexpr auto russian = L"Исследуйте древний мир и найдите дорогу к забытому городу.";
+    if (fromCode("ru") != Language::ru || deeplTarget(Language::ru) != "RU" || detect(russian) != Language::ru ||
+        needsTranslation(russian, Language::ru) || !needsTranslation(english, Language::ru)) return fail(44, "russian");
     // Telling the language.
     if (detect(english) != Language::en) return fail(2, "english");
     if (detect(polish) != Language::pl) return fail(3, "polish");

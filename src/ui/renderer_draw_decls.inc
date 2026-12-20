@@ -76,6 +76,7 @@ private:
     bool font(Microsoft::WRL::ComPtr<IDWriteTextFormat>& destination, float size,
               DWRITE_FONT_WEIGHT weight, DWRITE_TEXT_ALIGNMENT alignment = DWRITE_TEXT_ALIGNMENT_LEADING);
     bool createFonts();
+    void fitButton(IDWriteTextLayout* layout, const std::wstring& value, float width, IDWriteTextFormat* format);
     void loadLocalFonts();
     bool ensureFactory();
     bool createTarget();

@@ -19,8 +19,8 @@ namespace {
 bool emulatorGame(const Game& game) { return game.kind == GameKind::nonsteam && !game.platform.empty() && game.platform != L"PC"; }
 
 std::wstring sizeLabel(uint64_t bytes) {
-    if (bytes >= 1024 * 1024) return std::to_wstring((bytes + 512 * 1024) / (1024 * 1024)) + L" MB";
-    return std::to_wstring((bytes + 512) / 1024) + L" KB";
+    if (bytes >= 1024 * 1024) return std::to_wstring((bytes + 512 * 1024) / (1024 * 1024)) + tr(L" MB");
+    return std::to_wstring((bytes + 512) / 1024) + tr(L" KB");
 }
 }
 

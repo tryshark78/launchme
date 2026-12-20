@@ -10,7 +10,9 @@
 // companion_answer.cpp; the chat: companion_chat.cpp, companion_input.cpp; her mind's screen:
 // companion_mind_view.cpp; shared helpers: companion_app_internal.hpp.
 #include "launcher.hpp"
+#include "../app/companion_labels_ru.hpp"
 #include "companion_app_internal.hpp"
+#include "../ui/psfive_layout.hpp"
 #include "../net/companion_person.hpp"
 #include "../platform/atomic_file.hpp"
 #include "../platform/text_encoding.hpp"
@@ -65,6 +67,11 @@ home_widgets::Spots Launcher::homeWidgetSpots() const {
     // PSfive: they rise with the hub (clear of the details peeking under them) and leave with the
     // rest as the details scroll in.
     if (psfiveActive()) {
+        // On tall displays keep both shortcuts clear of Play and More, including their hit areas.
+        if (spots.companion && spots.glance && spots.companion->left < psfive_layout::action(1, view.height, psfiveScale()).right + 12) {
+            const float bottom = spots.glance->top - home_widgets::corner_gap;
+            spots.companion = settings_ui::Rect{spots.glance->left, bottom - home_widgets::companion_height, spots.glance->right, bottom};
+        }
         if (psfive_details_progress_ > 0.98f) { spots.glance.reset(); spots.companion.reset(); }
         else if (const float shift = psfiveRaise() + 24 * std::clamp(psfive_hub_, 0.0f, 1.0f); shift > 0.01f) {
             if (spots.glance) { spots.glance->top -= shift; spots.glance->bottom -= shift; }
@@ -468,9 +475,9 @@ bool Launcher::tickCompanion(float dt) {
 std::vector<std::wstring> Launcher::companionDiagnosticsLines() const {
     const bool en = english();
     const auto seconds = [en](uint64_t ms) {
-        if (ms < 1000) return std::to_wstring(ms) + L" ms";
+        if (ms < 1000) return std::to_wstring(ms) + tr(L" ms");
         const auto tenths = (ms + 50) / 100;
-        return std::to_wstring(tenths / 10) + (en ? L"." : L",") + std::to_wstring(tenths % 10) + L" s";
+        return std::to_wstring(tenths / 10) + (en ? L"." : L",") + std::to_wstring(tenths % 10) + tr(L" s");
     };
     std::vector<std::wstring> out;
     out.push_back(tr(L"Diagnostyka"));
@@ -551,7 +558,7 @@ std::vector<std::wstring> Launcher::companionDiagnosticsLines() const {
 void Launcher::companionView(CompanionView& view) const {
     view.feed = &companion_.feed.view;
     view.look = lookOf(settings_);
-    view.name = companion::name(view.look);
+    view.name = companion::ru::label(companion::name(view.look));
     view.persona = companion::personaName(companionPersona());
     const auto device = hintDevice();
     view.key = device == HintDevice::keyboard ? L"C" : device == HintDevice::playstation ? L"L2" : device == HintDevice::nintendo ? L"ZL" : L"LT";
@@ -633,7 +640,7 @@ void Launcher::companionView(CompanionView& view) const {
     if (const auto& guest = companion_.guest; guest.look && *guest.look != view.look) {
         view.guest = guest.look;
         view.guest_costume = companionCostume(*guest.look);
-        view.guest_name = companion::name(*guest.look);
+        view.guest_name = companion::ru::label(companion::name(*guest.look));
         view.guest_persona = companion::personaName(companionPersonaOf(*guest.look));
         view.guest_pose = guest.rig.pose();
         view.duo = guest.motion;

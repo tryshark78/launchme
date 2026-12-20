@@ -3,6 +3,7 @@
 // their controls on the right (switches, lists, sliders, buttons), the home layout previews, sound
 // sources, controllers and companions as tiles, then the open list and the key or colour dialog.
 #include "renderer.hpp"
+#include "../app/companion_labels_ru.hpp"
 #include "renderer_internal.hpp"
 #include "desktop_theme.hpp"
 #include "brand_icons.hpp"
@@ -302,7 +303,7 @@ void Renderer::drawDesktopSettings() {
     }
     textLine(inline_search ? std::wstring(tr(L"Wyniki wyszukiwania")) : page_title, heading_left, L.headingY(), right - heading_left, desktop_heading_font_.Get(), palette::text());
     if (inline_search)
-        textLine(L"„" + view.settings_search_query + L"”", left, L.headingY() + 26, right - left, desktop_small_font_.Get(), palette::muted());
+        textLine(tr(L"„") + view.settings_search_query + tr(L"”"), left, L.headingY() + 26, right - left, desktop_small_font_.Get(), palette::muted());
     else if (!subpage && *settings_ui::categories[category].description)
         textLine(tr(settings_ui::categories[category].description), left, L.headingY() + 26, right - left, desktop_small_font_.Get(), palette::muted());
     // Rows: contiguous groupable rows share one rounded section card with thin hairline separators.
@@ -679,8 +680,8 @@ void Renderer::drawDesktopSettings() {
                 }
                 // Her name on a soft shade at the foot of the card.
                 desktopFill({t.left, t.bottom - 48, t.right, t.bottom}, 10, gray(0, 0.55f));
-                textLine(character->name, t.left + 12, t.bottom - 31, t.right - t.left - 24, toast_font_.Get(), palette::text(soon ? 0.6f : 1.0f));
-                textLine(soon ? std::wstring(tr(L"Wkrótce")) : character->card(i18n::english()), t.left + 12, t.bottom - 14,
+                textLine(companion::ru::label(character->name), t.left + 12, t.bottom - 31, t.right - t.left - 24, toast_font_.Get(), palette::text(soon ? 0.6f : 1.0f));
+                textLine(soon ? std::wstring(tr(L"Wkrótce")) : companion::ru::label(character->card(i18n::english())), t.left + 12, t.bottom - 14,
                          t.right - t.left - 24, desktop_font_.Get(), palette::muted());
                 if (!chosen) desktopStroke(t, 10, gray(1, 0.08f + 0.12f * h));
             }

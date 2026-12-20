@@ -256,15 +256,15 @@ inline std::wstring formatStorageSize(uint64_t bytes, bool comma) {
 }
 
 inline std::wstring formatEta(uint64_t seconds) {
-    if (seconds < 60) return std::to_wstring(seconds) + L" s";
+    if (seconds < 60) return std::to_wstring(seconds) + tr(L" s");
     const uint64_t minutes = seconds / 60;
     if (minutes < 60) {
         const uint64_t rem = seconds % 60;
-        return std::to_wstring(minutes) + L" min" + (rem ? L" " + std::to_wstring(rem) + L" s" : L"");
+        return std::to_wstring(minutes) + tr(L" min") + (rem ? L" " + std::to_wstring(rem) + tr(L" s") : L"");
     }
     const uint64_t hours = minutes / 60;
     const uint64_t rem_min = minutes % 60;
-    return std::to_wstring(hours) + L" h" + (rem_min ? L" " + std::to_wstring(rem_min) + L" min" : L"");
+    return std::to_wstring(hours) + tr(L" h") + (rem_min ? L" " + std::to_wstring(rem_min) + tr(L" min") : L"");
 }
 
 struct State {

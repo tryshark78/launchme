@@ -158,6 +158,7 @@ AppSettings ownSettings(const AppSettings& source, const std::string& key) {
     out.companion_memory = source.companion_memory; out.companion_notes = source.companion_notes;
     out.companion_semantic_memory = source.companion_semantic_memory;
     out.companion_provider = source.companion_provider; out.companion_model = source.companion_model;
+    out.companion_deepseek_model = source.companion_deepseek_model;
     out.companion_xai_model = source.companion_xai_model; out.companion_claude_model = source.companion_claude_model;
     out.companion_ollama_model = source.companion_ollama_model;
     out.companion_ollama_host = source.companion_ollama_host;

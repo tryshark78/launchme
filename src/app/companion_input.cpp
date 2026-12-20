@@ -1,6 +1,7 @@
 // Her chat under the pad, keys and mouse: focus moves, accept, clicks and hover, game links and
 // videos, and the "..." menu.
 #include "launcher.hpp"
+#include "../app/companion_labels_ru.hpp"
 #include "companion_app_internal.hpp"
 #include "../net/companion_links.hpp"
 #include "../net/url_encoding.hpp"
@@ -395,10 +396,10 @@ std::vector<companion_ui::MenuItem> Launcher::companionMenuItems() const {
     // A guest comes and goes between replies, never over one on its way.
     const bool free = !chat.waiting && !companionRouletteSpinning() && !chat.ended;
     std::vector<companion_ui::MenuItem> items;
-    if (guest.look) items.push_back({Kind::farewell, std::wstring(tr(L"Pożegnaj ")) + companion::name(*guest.look), free && !guest.leaving});
+    if (guest.look) items.push_back({Kind::farewell, std::wstring(tr(L"Pożegnaj ")) + companion::ru::label(companion::name(*guest.look)), free && !guest.leaving});
     else if (settings_.companion_guests) {
         const auto others = companionGuestCandidates();
-        if (others.size() == 1) items.push_back({Kind::invite, std::wstring(tr(L"Zawołaj ")) + companion::name(others.front()), free});
+        if (others.size() == 1) items.push_back({Kind::invite, std::wstring(tr(L"Zawołaj ")) + companion::ru::label(companion::name(others.front())), free});
         else if (!others.empty()) items.push_back({Kind::invite, tr(L"Zawołaj kogoś"), free});
     }
     if (companionPhotoShown()) items.push_back({Kind::photo, tr(L"Powiększ zdjęcie"), true}); // Her photo, for the pad and keyboard.

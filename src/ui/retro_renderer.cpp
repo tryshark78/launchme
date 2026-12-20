@@ -27,7 +27,7 @@ IDWriteTextFormat* Renderer::retroFont(int which) {
     if (format) return format.Get();
     const float size = sizes[which];
     if (!pixel_fonts_ || FAILED(dwrite_->CreateTextFormat(L"Press Start 2P", pixel_fonts_.Get(), DWRITE_FONT_WEIGHT_NORMAL, DWRITE_FONT_STYLE_NORMAL,
-                                                          DWRITE_FONT_STRETCH_NORMAL, size, L"pl-PL", format.GetAddressOf()))) {
+                                                          DWRITE_FONT_STRETCH_NORMAL, size, i18n::localeName(), format.GetAddressOf()))) {
         format.Reset();
         if (!font(format, size * 1.1f, DWRITE_FONT_WEIGHT_BOLD)) return menu_font_.Get();
         return format.Get();

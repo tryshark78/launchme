@@ -385,5 +385,61 @@ int LauncherUiTest::launchAnimation(HWND window) {
         app.emulation_intro_open_ = {};
         app.emulation_intro_topmost_hook_ = {};
     }
+    // Home, resume, switch. No live desktop window receives a close request.
+    app.game_sessions_.clear(); app.launched_here_.clear(); app.cancelGameFocus();
+    app.settings_.guide_overlay = false; app.settings_.guide_menu = true;
+    app.settings_.screen_transitions = true;
+    i18n::setLanguage(i18n::Language::ru);
+    const Game old_game{620, L"Portal 2"}, other{400, L"Portal"};
+    const GameWindow home{reinterpret_cast<HWND>(static_cast<UINT_PTR>(0x1234)), {1234, 42}, gameKey(old_game)};
+    app.game_sessions_.try_emplace(home.key, 0).first->second.observe(GameActivity::running, 1);
+    app.launched_here_.insert(home.key);
+    app.trackSession(home.key, old_game, {});
+    foreground = home.window;
+    int closes = 0;
+    app.overlay_backend_.foreground = [&] { return foreground; };
+    app.overlay_backend_.read = [&] { return GameOverlayMonitor::Snapshot{home, {}, 1}; };
+    app.overlay_backend_.valid = [&](const GameWindow& w) { return w == home; };
+    app.overlay_backend_.focus = [&](HWND w) { foreground = w; };
+    app.overlay_backend_.request_close = [&](HWND w) { ++closes; return w == home.window; };
+    dispatched.clear();
+    auto pressHome = [&] {
+        pad.buttons = 0; app.controller(pad);
+        pad.buttons = pad_guide; app.controller(pad);
+        pad.buttons = 0; app.controller(pad);
+        foreground = window;
+    };
+    pressHome();
+    if (!app.home_game_ || !app.launch_animation_ending_) return 5150;
+    app.tickLaunchAnimation(*app.launch_animation_ending_ + fade);
+    app.launchGame(old_game);
+    if (!app.launchAnimationActive() || app.pending_launch_) return 5151;
+    app.tickLaunchAnimation(after(std::chrono::seconds(1)));
+    if (foreground != home.window || closes || !dispatched.empty()) return 5152;
+    pressHome();
+    if (!app.launch_animation_ending_) return 5153;
+    app.tickLaunchAnimation(*app.launch_animation_ending_ + fade);
+    app.launchGame(other);
+    if (!app.launchAnimationActive() || app.pending_launch_) return 5154;
+    *app.launch_animation_started_ -= std::chrono::milliseconds(830);
+    if (!app.renderer_.captureForTest(captures / L"home-close.png", [&] { app.paint(); })) return 5155;
+    app.tickLaunchAnimation(after(std::chrono::seconds(1)));
+    app.tickLaunchAnimation(after(std::chrono::seconds(2)));
+    if (closes != 1 || app.pending_launch_) return 5156;
+    app.tickLaunchAnimation(after(std::chrono::seconds(46)));
+    if (app.launchAnimationActive() || app.pending_launch_ || !dispatched.empty()) return 5157;
+    app.launchGame(other);
+    app.tickLaunchAnimation(after(std::chrono::seconds(1)));
+    for (auto time : {1000u, 3000u}) {
+        auto msg = std::make_unique<GameActivityMessage>();
+        msg->generation = app.game_activity_jobs_->generation.load();
+        msg->observed_at = time;
+        msg->activities.push_back({home.key, GameActivity::stopped});
+        app.onGameActivity(std::move(msg));
+    }
+    if (!app.launchAnimationActive()) return 5158;
+    app.tickLaunchAnimation(after(std::chrono::seconds(3)));
+    if (!app.pending_launch_ || gameKey(app.pending_game_) != gameKey(other) || closes != 2) return 5159;
+    app.stopLaunchAnimation(); app.pending_launch_ = false;
     return 0;
 }

@@ -1,3 +1,4 @@
+#include "../i18n/i18n.hpp"
 #include "screen_capture.hpp"
 
 #include <d3d11.h>
@@ -261,14 +262,14 @@ Result capture(const Request& request) {
     MONITORINFO mi{sizeof(mi)};
     if (!GetMonitorInfoW(monitor, &mi)) {
         Result r;
-        r.error = L"No display available.";
+        r.error = tr(L"Brak dostępnego ekranu.");
         return r;
     }
     const RECT rect = windowCaptureRect(request.target_window, mi.rcMonitor, request.crop_to_window);
     if (auto dxgi = captureDxgi(monitor, mi.rcMonitor, rect); dxgi.ok) return dxgi;
     if (auto gdi = captureGdi(rect); gdi.ok) return gdi;
     Result fail;
-    fail.error = L"Could not capture the screen.";
+    fail.error = tr(L"Nie udało się przechwycić ekranu.");
     return fail;
 }
 

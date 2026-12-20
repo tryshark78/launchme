@@ -490,7 +490,7 @@ void Launcher::fillGlassyContext(ViewContext& context) {
             };
             addFact(L"Developer", info.developer);
             addFact(L"Wydawca", info.publisher);
-            if (!info.release_date.empty()) addFact(L"Premiera", game_index::releaseLabel(info.release_date, i18n::english()));
+            if (!info.release_date.empty()) addFact(L"Premiera", game_index::releaseLabel(info.release_date, i18n::language()));
             if (game.last_played) addFact(L"Ostatnio grane", desktopPlayedWhen(game.last_played));
         } else {
             glassy_details_key_.clear();

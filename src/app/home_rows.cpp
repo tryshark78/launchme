@@ -254,7 +254,7 @@ void Launcher::homeRowsSettingsRows(const std::function<void(Row)>& add) {
         }
         if (!text.empty() && text.back() == L'.') text.pop_back(); // List lines read as labels: "… ostatnio grane · 8 gier".
         if (entry.games && entry.id != "pc-platforms" && entry.id != "emulation" && entry.id != "launchers") {
-            text += L" · " + (studioRow(entry.id) ? std::to_wstring(entry.games) + L" logo" : gamesLabel(entry.games));
+            text += L" · " + (studioRow(entry.id) ? std::to_wstring(entry.games) + tr(L" logo") : gamesLabel(entry.games));
         }
         return text;
     };

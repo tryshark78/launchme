@@ -3,6 +3,8 @@
 // connection test and the access a worker resolves.
 #include "launcher.hpp"
 #include "companion_app_internal.hpp"
+#include "../net/companion_chat_language.hpp"
+#include "../net/companion_ru.hpp"
 #include "../net/web_search.hpp"
 #include "../net/companion_links.hpp"
 #include "../net/companion_person.hpp"
@@ -280,7 +282,8 @@ void Launcher::requestCompanion(CompanionMessage::Purpose purpose, std::wstring 
     if (companion_.streamed) companionStream({}); // Words of a reply that never finished go.
     companion_.heard.clear();
     // "Pisze…" (whole messages) never streams: the dots, then her message whole.
-    const bool streaming = chatting && !guest && !voice && !companionRouletteSpinning() && companion_.stream_post && !settings_.companion_typing;
+    const bool russian = companion::ru::active(en);
+    const bool streaming = !russian && chatting && !guest && !voice && !companionRouletteSpinning() && companion_.stream_post && !settings_.companion_typing;
     auto stream_post = streaming ? companion_.stream_post : decltype(companion_.stream_post){};
     const auto asked = companion_.asked = GetTickCount64();
     // Gamification: their relationship's stage; her costume (when not her basic outfit).
@@ -304,7 +307,7 @@ void Launcher::requestCompanion(CompanionMessage::Purpose purpose, std::wstring 
                  social_plan, social_context, social_prompt, social_filter, memory_epoch = companion_.memory_epoch,
                  glance_games = std::move(glance_games), collections_snapshot = std::move(collections_snapshot),
                   recent_session_note = std::move(recent_session_note), mind_candidates = std::move(mind_candidates), mind_arousal, mind_control, mind_deliberate, curiosity, pre_closing, weather_text = std::move(weather_text),
-                  chat_started, stream_post = std::move(stream_post), web_key = std::move(web_key),
+                  chat_started, russian, stream_post = std::move(stream_post), web_key = std::move(web_key),
                   config = userConfigDirectory()] () mutable {
         HttpCancellation cancellation(*cancel);
         auto message = std::make_unique<CompanionMessage>();
@@ -499,7 +502,9 @@ void Launcher::requestCompanion(CompanionMessage::Purpose purpose, std::wstring 
                 };
                 stream.restart = [&] { heard.clear(); shown = 0; tell({}); };
             }
-            message->reply = companion::ask(connection, system, turns, transport, tokens, 1.0f, tooled ? &tools : nullptr, &timing.trace, stream_post ? &stream : nullptr);
+            message->reply = russian
+                ? companion::ru::askChat(connection, system, std::move(turns), transport, tokens, tooled ? &tools : nullptr, &timing.trace)
+                : companion::ask(connection, system, turns, transport, tokens, 1.0f, tooled ? &tools : nullptr, &timing.trace, stream_post ? &stream : nullptr);
             // The stream broke off after some words: what she finished saying stands.
             if (!message->reply.ok && !heard.empty())
                 if (auto kept = companion::parseText(companion::completeSentences(heard)); kept.ok) message->reply = std::move(kept);
@@ -514,7 +519,7 @@ void Launcher::requestCompanion(CompanionMessage::Purpose purpose, std::wstring 
     }, [post, generation, purpose, en](std::exception_ptr) {
         auto message = std::make_unique<CompanionMessage>();
         message->generation = generation; message->purpose = purpose;
-        message->fallback = companion::parseText(en ? L"[sad]Something went wrong... try again?" : L"[sad]Coś poszło nie tak... spróbujesz jeszcze raz?");
+        message->fallback = companion::parseText(tr(L"[sad]Coś poszło nie tak... spróbujesz jeszcze raz?"));
         post(std::move(message));
     });
 }
@@ -605,6 +610,7 @@ Launcher::CompanionAccess Launcher::companionAccess() const {
     switch (access.provider) {
     case companion::Provider::claude: access.model = settings_.companion_claude_model; break;
     case companion::Provider::ollama: access.model = settings_.companion_ollama_model; access.host = settings_.companion_ollama_host; break;
+    case companion::Provider::deepseek: access.model = settings_.companion_deepseek_model; break;
     case companion::Provider::xai: access.model = settings_.companion_xai_model; break;
     default: access.model = settings_.companion_model; break;
     }

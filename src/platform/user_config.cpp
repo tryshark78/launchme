@@ -165,6 +165,8 @@ constexpr FlagSetting flag_settings[] = {
     {"wallpaper_snitch", &AppSettings::wallpaper_snitch},
     {"wallpaper_menus", &AppSettings::wallpaper_menus},
     {"wallpaper_artwork", &AppSettings::wallpaper_artwork},
+    {"wallpaper_menu_music", &AppSettings::wallpaper_menu_music},
+    {"engine_enabled", &AppSettings::engine_enabled},
     {"wallpaper_tiles", &AppSettings::wallpaper_tiles},
     {"wallpaper_upscale", &AppSettings::wallpaper_upscale},
     {"backgrounds_4k", &AppSettings::backgrounds_4k},
@@ -462,6 +464,8 @@ bool parseExtraSetting(AppSettings& settings, std::string_view key, std::string_
         if (value == "video") settings.wallpaper = AppSettings::WallpaperKind::video;
         return true;
     }
+    if (key == "engine_exe") { settings.engine_exe = text_encoding::wideLenient(value); return true; }
+    if (key == "engine_project") { settings.engine_project = text_encoding::wideLenient(value); return true; }
     if (key == "wallpaper_file") { settings.wallpaper_file = std::filesystem::path(text_encoding::wideLenient(value)); return true; }
     if (key == "wallpaper_id") {
         uint32_t id = 0;
@@ -813,6 +817,9 @@ AppSettings parseAppSettings(std::string_view text) {
                     return (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9') || ch == '-' || ch == '.' || ch == '_'; }))
                 (key == "companion_model" ? settings.companion_model : settings.companion_xai_model) = std::string(value);
         }
+        else if (key == "companion_deepseek_model") {
+            if (value == "deepseek-flash" || value == "deepseek-v4-pro") settings.companion_deepseek_model = std::string(value);
+        }
         else if (key == "companion_provider") {
             const auto& keys = AppSettings::companion_provider_keys;
             const auto found = std::find(keys.begin(), keys.end(), value);
@@ -905,9 +912,17 @@ AppSettings parseAppSettings(std::string_view text) {
         else if (key == "game_music_normalize") settings.game_music_normalize = value == "1";
         else if (key == "translate_descriptions") settings.translate_descriptions = value == "1";
         else if (key == "identify_in_background") settings.identify_in_background = value == "1";
-        else if (key == "translate_language" && (value.empty() || value == "pl" || value == "en" || value == "de" || value == "es" || value == "fr" || value == "pt-BR"))
+        else if (key == "translate_language" && (value.empty() || value == "pl" || value == "en" || value == "de" || value == "es" || value == "fr" || value == "pt-BR" || value == "ru"))
             settings.translate_language = std::string(value);
         else if (key == "companion_translates") settings.companion_translates = value == "1";
+        else if (key == "wallpaper_speed" || key == "wallpaper_volume") {
+            int number = 0;
+            const auto result = std::from_chars(value.data(), value.data() + value.size(), number);
+            if (result.ec == std::errc{} && result.ptr == value.data() + value.size()) {
+                if (key == "wallpaper_speed") settings.wallpaper_speed = std::clamp(number, 50, 200);
+                else settings.wallpaper_volume = std::clamp(number, 0, 100);
+            }
+        }
         else if (key == "game_music_volume") {
             float level = 0;
             const auto result = std::from_chars(value.data(), value.data() + value.size(), level);
@@ -1042,6 +1057,7 @@ AppSettings parseAppSettings(std::string_view text) {
             else if (value == "es") settings.language = AppSettings::LanguageChoice::es;
             else if (value == "de") settings.language = AppSettings::LanguageChoice::de;
             else if (value == "fr") settings.language = AppSettings::LanguageChoice::fr;
+            else if (value == "ru") settings.language = AppSettings::LanguageChoice::ru;
         } else if ((key == "accent_color" || key == "ui_accent_color") && value.size() == 7 && value.front() == '#') {
             // accent_color keeps its original meaning (cover highlight) for existing settings files.
             uint32_t rgb = 0;

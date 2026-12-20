@@ -3,6 +3,7 @@
 // companion_mind_appraisal.cpp, companion_mind_life.cpp, companion_mind_workspace.cpp and
 // companion_mind_store.cpp; shared helpers in companion_mind_internal.hpp.
 #include "companion_mind.hpp"
+#include "../net/companion_ru.hpp"
 #include "companion_mind_internal.hpp"
 #include "companion_affinity.hpp"
 #include "companion_chats.hpp"
@@ -37,10 +38,10 @@ Attachment attachmentOf(const Context& context) {
 
 std::wstring attachmentName(Attachment attachment, bool english) {
     switch (attachment) {
-        case Attachment::anxious: return english ? L"anxious" : L"lękowy";
-        case Attachment::avoidant: return english ? L"avoidant" : L"unikający";
-        case Attachment::fearful: return english ? L"fearful-avoidant" : L"lękowo-unikający";
-        default: return english ? L"secure" : L"bezpieczny";
+        case Attachment::anxious: return ru::active(english) ? L"тревожный" : english ? L"anxious" : L"lękowy";
+        case Attachment::avoidant: return ru::active(english) ? L"избегающий" : english ? L"avoidant" : L"unikający";
+        case Attachment::fearful: return ru::active(english) ? L"тревожно-избегающий" : english ? L"fearful-avoidant" : L"lękowo-unikający";
+        default: return ru::active(english) ? L"надёжный" : english ? L"secure" : L"bezpieczny";
     }
 }
 
@@ -196,19 +197,19 @@ bool awake(const Context& context) { return !asleep(context); }
 std::wstring describe(const Affect& affect, bool english) {
     const float v = affect.valence, a = affect.arousal;
     std::wstring mood;
-    if (v <= -0.12f && a >= 0.65f) mood = english ? (v <= -0.5f ? L"really irritated" : L"irritated") : (v <= -0.5f ? L"bardzo rozdrażniona" : L"rozdrażniona");
-    else if (v <= -0.6f) mood = english ? L"very low" : L"bardzo przygnębiona";
-    else if (v <= -0.3f) mood = english ? L"low" : L"przygnębiona";
-    else if (v <= -0.12f) mood = english ? L"a little down" : L"lekko przygaszona";
-    else if (v < 0.12f) mood = english ? L"in a neutral mood" : L"w neutralnym nastroju";
-    else if (v < 0.3f) mood = english ? L"in a decent mood" : L"w niezłym humorze";
-    else if (v < 0.6f) mood = english ? L"in a good mood" : L"w dobrym humorze";
-    else mood = english ? L"in a great mood" : L"w świetnym humorze";
+    if (v <= -0.12f && a >= 0.65f) mood = ru::active(english) ? (v <= -0.5f ? L"очень раздражена" : L"раздражена") : english ? (v <= -0.5f ? L"really irritated" : L"irritated") : (v <= -0.5f ? L"bardzo rozdrażniona" : L"rozdrażniona");
+    else if (v <= -0.6f) mood = ru::active(english) ? L"очень подавлена" : english ? L"very low" : L"bardzo przygnębiona";
+    else if (v <= -0.3f) mood = ru::active(english) ? L"подавлена" : english ? L"low" : L"przygnębiona";
+    else if (v <= -0.12f) mood = ru::active(english) ? L"немного грустит" : english ? L"a little down" : L"lekko przygaszona";
+    else if (v < 0.12f) mood = ru::active(english) ? L"нейтральное настроение" : english ? L"in a neutral mood" : L"w neutralnym nastroju";
+    else if (v < 0.3f) mood = ru::active(english) ? L"в неплохом настроении" : english ? L"in a decent mood" : L"w niezłym humorze";
+    else if (v < 0.6f) mood = ru::active(english) ? L"в хорошем настроении" : english ? L"in a good mood" : L"w dobrym humorze";
+    else mood = ru::active(english) ? L"в отличном настроении" : english ? L"in a great mood" : L"w świetnym humorze";
     std::wstring energy;
-    if (a < 0.2f) energy = english ? L"quiet and drowsy" : L"wyciszona i senna";
-    else if (a < 0.4f) energy = english ? L"calm" : L"spokojna";
-    else if (a >= 0.85f) energy = english ? L"very wound up" : L"bardzo nakręcona";
-    else if (a >= 0.65f && !(v <= -0.12f)) energy = english ? L"lively" : L"ożywiona";
+    if (a < 0.2f) energy = ru::active(english) ? L"тихая и сонная" : english ? L"quiet and drowsy" : L"wyciszona i senna";
+    else if (a < 0.4f) energy = ru::active(english) ? L"спокойна" : english ? L"calm" : L"spokojna";
+    else if (a >= 0.85f) energy = ru::active(english) ? L"очень взволнована" : english ? L"very wound up" : L"bardzo nakręcona";
+    else if (a >= 0.65f && !(v <= -0.12f)) energy = ru::active(english) ? L"оживлена" : english ? L"lively" : L"ożywiona";
     return energy.empty() ? mood : mood + L", " + energy;
 }
 

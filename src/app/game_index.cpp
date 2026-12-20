@@ -157,22 +157,22 @@ void Launcher::gameIndexMerge(const std::string& key, game_index::Source source,
 bool Launcher::completeDetails(GameDetails& details, const Game& game) const {
     if (!game_index_) return false;
     const auto key = gameKey(game);
-    const bool en = i18n::english();
+    const auto language = i18n::language();
     return game_index_->read([&](const game_index::Index& index) {
         const auto* record = index.get(key);
         if (!record) return false;
-        const auto join = [](const std::vector<std::wstring>& list, bool genres, bool english) {
+        const auto join = [](const std::vector<std::wstring>& list, bool genres, i18n::Language locale) {
             std::wstring out;
-            for (size_t i = 0; i < list.size() && i < 4; ++i) out += (i ? L", " : L"") + (genres ? game_index::genreLabel(list[i], english) : list[i]);
+            for (size_t i = 0; i < list.size() && i < 4; ++i) out += (i ? L", " : L"") + (genres ? game_index::genreLabel(list[i], locale) : list[i]);
             return out;
         };
         bool filled = false;
         const auto fill = [&](std::wstring& field, std::wstring value) { if (field.empty() && !value.empty()) { field = std::move(value); filled = true; } };
         fill(details.description, record->description);
-        fill(details.release_date, game_index::dateLabel(record->release, en));
-        fill(details.developer, join(record->developers, false, en));
-        fill(details.publisher, join(record->publishers, false, en));
-        fill(details.genres, join(record->genres, true, en));
+        fill(details.release_date, game_index::dateLabel(record->release, language));
+        fill(details.developer, join(record->developers, false, language));
+        fill(details.publisher, join(record->publishers, false, language));
+        fill(details.genres, join(record->genres, true, language));
         // Achievements of a game outside Steam (an achievements plugin's counts).
         if (!details.achievements_total && record->achievements_total) {
             details.achievements_total = record->achievements_total; details.achievements_unlocked = record->achievements_unlocked; filled = true;

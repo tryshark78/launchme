@@ -131,22 +131,11 @@ void Renderer::drawLaunchAnimation() {
     drawGlowOrb(cx, logo_cy, std::min(width * 0.30f, 440.0f), std::min(height * 0.16f, 180.0f), accent, 0.20f * shown);
 
     float loader_top = logo_cy + 54.0f;
-    if (auto* logo = slot(logos_)) {
-        const auto pixels = logo->bitmap->GetPixelSize();
-        const auto source = logo->has_ink_bounds ? logo->ink_bounds
-                                                 : D2D1::RectF(0, 0, static_cast<float>(pixels.width), static_cast<float>(pixels.height));
-        const float w = source.right - source.left, h = source.bottom - source.top;
-        if (w > 0 && h > 0) {
-            const float box_w = std::min(width * 0.48f, 780.0f), box_h = std::min(height * 0.28f, 310.0f);
-            const float fit = std::min(box_w / w, box_h / h) * scale;
-            const float lw = w * fit, lh = h * fit;
-            target_->DrawBitmap(logo->bitmap.Get(),
-                                D2D1::RectF(cx - lw * 0.5f, logo_cy - lh * 0.5f, cx + lw * 0.5f, logo_cy + lh * 0.5f),
-                                shown, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR, &source);
-            loader_top = logo_cy + lh * 0.5f + 42.0f;
-        }
-    } else {
-        const float box_w = std::min(width * 0.8f, 1200.0f);
+    {
+        const float box_w = width * 0.90f;
+        const float line = typeMetrics(hero_font_.Get()).line;
+        textLine(context_->launch_status ? context_->launch_status : tr(L"Uruchamianie"), 0, logo_cy - line * 0.68f - 18.0f, width, psfive_button_font_.Get(),
+                 D2D1::ColorF(0.92f, 0.94f, 1.0f, shown), DWRITE_TEXT_ALIGNMENT_CENTER);
         D2D1_MATRIX_3X2_F base{};
         target_->GetTransform(&base);
         target_->SetTransform(D2D1::Matrix3x2F::Scale(scale, scale, D2D1::Point2F(cx, logo_cy)) * base);
@@ -191,7 +180,7 @@ void Renderer::drawLaunchAnimation() {
         }
 
         // 7. Frosted status pill underneath the loader.
-        if (desktop_label_font_) {
+        if (!context_->launch_status && desktop_label_font_ && age >= 3.0f) {
             auto label = tr(L"Uruchamianie");
             if (age >= 3.0f && context_->sessions && cards_ && index < cards_->size()) {
                 const auto session = context_->sessions->find(gameKey((*cards_)[index].game));

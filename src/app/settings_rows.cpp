@@ -394,7 +394,7 @@ void Launcher::buildSettingsRows() {
         if (settings_state_.at(Page::videos)) {
             // When a background video starts, the trailers' disk space and the folder they are kept in.
             Row delay{Id::video_delay, Control::choice, tr(L"Opóźnienie filmu"), tr(L"Jak długo gra musi być zaznaczona, zanim ruszy film.")};
-            for (const int seconds : video_delays) delay.choices.push_back({std::to_wstring(seconds) + L" s"});
+            for (const int seconds : video_delays) delay.choices.push_back({std::to_wstring(seconds) + tr(L" s")});
             delay.choice = delay_index;
             delay.value = delay.choices[delay.choice].label;
             add(std::move(delay));
@@ -407,7 +407,7 @@ void Launcher::buildSettingsRows() {
                     percent(settings_.trailer_volume), false, settings_.trailer_volume});
             if (settings_.steam_trailers) {
                 Row space{Id::trailer_space, Control::choice, tr(L"Miejsce na zwiastuny"), tr(L"Po przekroczeniu znikają najdawniej oglądane.")};
-                for (const int megabytes : trailer_spaces) space.choices.push_back({megabytes >= 1000 ? std::to_wstring(megabytes / 1000) + L" GB" : std::to_wstring(megabytes) + L" MB"});
+                for (const int megabytes : trailer_spaces) space.choices.push_back({megabytes >= 1000 ? std::to_wstring(megabytes / 1000) + tr(L" GB") : std::to_wstring(megabytes) + tr(L" MB")});
                 space.choice = std::clamp(static_cast<int>(std::find(trailer_spaces.begin(), trailer_spaces.end(), settings_.trailer_space_mb) - trailer_spaces.begin()),
                                           0, static_cast<int>(trailer_spaces.size()) - 1);
                 space.value = space.choices[space.choice].label;
@@ -569,11 +569,11 @@ void Launcher::buildSettingsRows() {
                 std::wstring desc = tr(L"Limit cache pobranych utworów. Najdawniej odtwarzane znikają pierwsze.");
                 if (used_bytes > 0) {
                     const uint64_t used_mb = std::max<uint64_t>(1, (used_bytes + 512 * 1024) / (1024 * 1024));
-                    desc += L" · " + std::wstring(tr(L"Zajęte")) + L": " + std::to_wstring(used_mb) + L" MB";
+                    desc += L" · " + std::wstring(tr(L"Zajęte")) + L": " + std::to_wstring(used_mb) + tr(L" MB");
                 }
                 Row music_space{Id::game_music_space, Control::choice, tr(L"Miejsce na muzykę z gier"), std::move(desc)};
                 for (const int megabytes : game_music_spaces)
-                    music_space.choices.push_back({megabytes >= 1000 ? std::to_wstring(megabytes / 1000) + L" GB" : std::to_wstring(megabytes) + L" MB"});
+                    music_space.choices.push_back({megabytes >= 1000 ? std::to_wstring(megabytes / 1000) + tr(L" GB") : std::to_wstring(megabytes) + tr(L" MB")});
                 music_space.choice = std::clamp(
                     static_cast<int>(std::find(game_music_spaces.begin(), game_music_spaces.end(), settings_.game_music_space_mb) - game_music_spaces.begin()),
                     0, static_cast<int>(game_music_spaces.size()) - 1);
@@ -590,7 +590,7 @@ void Launcher::buildSettingsRows() {
         }
         pageRow(Page::videos, tr(L"Opcje filmów"),
                 settings_.steam_trailers ? std::wstring(tr(L"Opóźnienie, miejsce na zwiastuny i folder filmów.")) : std::wstring(tr(L"Opóźnienie i folder filmów.")),
-                std::to_wstring(video_delays[delay_index]) + L" s");
+                std::to_wstring(video_delays[delay_index]) + tr(L" s"));
         section(tr(L"Zrzuty ekranu"));
         pageRow(Page::screenshots, tr(L"Zrzuty ekranu"),
                 tr(L"Folder zapisu, format, skróty klawiatury i pada oraz kafel / dolny pasek w trybie TV."),
@@ -683,8 +683,8 @@ void Launcher::buildSettingsRows() {
             const auto& channel = data.audio[input];
             if (channel.available) { tile.level = channel.volume; tile.muted = channel.muted; }
             const size_t n = tile.choices.size();
-            tile.value = !n ? std::wstring{} : std::to_wstring(n) + (n == 1 ? tr(L" urządzenie") :
-                n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? tr(L" urządzenia") : tr(L" urządzeń"));
+            tile.value = !n ? std::wstring{} : std::to_wstring(n) + i18n::countForm(n,
+                trKey(L" urządzenie"), trKey(L" urządzenia"), trKey(L" urządzeń"));
             tile.action = tile.choices.size() > 1 ? tr(L"Zmień") : L"";
             sources.tiles.push_back(std::move(tile));
         }
@@ -693,6 +693,10 @@ void Launcher::buildSettingsRows() {
         if (data.audio[0].available)
             add({Id::system_volume, Control::slider, tr(L"Głośność systemu"), tr(L"Domyślne wyjście Windows."),
                 percent(data.audio[0].volume), false, std::clamp(data.audio[0].volume, 0.0f, 1.0f)});
+        const float sfx = std::clamp(settings_.ui_volume, 0, 100) / 100.0f;
+        add({Id::ui_volume, Control::slider, L"SFX",
+            tr(L"Głośność interfejsu"),
+            percent(sfx), false, sfx});
         add({Id::music, Control::slider, tr(L"Muzyka w tle"),
             settings_.game_music
                 ? std::wstring(tr(L"0% wycisza muzykę. Dźwięki nawigacji pozostają aktywne.")) + tr(L" · Wyciszona (aktywna muzyka z gier).")
@@ -993,8 +997,8 @@ void Launcher::buildSettingsRows() {
         section(tr(L"Okno i język"));
         {
             Row language{Id::language, Control::choice, tr(L"Język"), tr(L"Systemowy: zgodnie z językiem Windows.")};
-            language.choices = {{tr(L"Systemowy")}, {L"Polski"}, {L"English"}, {L"Português (Brasil)"}, {L"Español"}, {L"Deutsch"}, {L"Français"}};
-            language.choice = std::clamp(static_cast<int>(settings_.language), 0, 6);
+            language.choices = {{tr(L"Systemowy")}, {L"Polski"}, {L"English"}, {L"Português (Brasil)"}, {L"Español"}, {L"Deutsch"}, {L"Français"}, {L"Русский"}};
+            language.choice = std::clamp(static_cast<int>(settings_.language), 0, static_cast<int>(language.choices.size()) - 1);
             language.value = language.choices[language.choice].label;
             add(std::move(language));
         }

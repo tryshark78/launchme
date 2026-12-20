@@ -348,7 +348,7 @@ void Launcher::onCompanion(std::unique_ptr<CompanionMessage> message) {
         break;
     }
     case Purpose::test:
-        if (answered) showNotification(NotificationKind::launch, tr(L"Połączono z modelem"), model + L" · " + std::to_wstring(message->elapsed_ms) + L" ms");
+        if (answered) showNotification(NotificationKind::launch, tr(L"Połączono z modelem"), model + L" · " + std::to_wstring(message->elapsed_ms) + tr(L" ms"));
         else showNotification(NotificationKind::error, tr(L"Brak połączenia z modelem"), companion_.status +
                               (message->reply.error.empty() ? std::wstring{} : L"\n" + message->reply.error));
         react(true);

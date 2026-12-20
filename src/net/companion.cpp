@@ -2,6 +2,7 @@
 // the AI service connection and its stored token, and the library digest for the prompt. Prompts:
 // companion_prompt*.cpp; replies: companion_reply.cpp; requests: companion_transport.cpp.
 #include "companion.hpp"
+#include "../net/companion_ru.hpp"
 #include "companion_internal.hpp"
 #include "../platform/system.hpp"
 #include "companion_characters.hpp"
@@ -52,7 +53,13 @@ std::optional<Persona> personaFromKey(std::string_view key) {
     for (size_t i = 0; i < archetypes.size(); ++i) if (key == archetypes[i].key) return static_cast<Persona>(i);
     return std::nullopt;
 }
-const wchar_t* personaName(Persona persona) { return archetypes[static_cast<size_t>(persona)].name; }
+const wchar_t* personaName(Persona persona) {
+    static constexpr std::array<const wchar_t*, persona_count> russian{
+        L"Энергичная", L"Дерзкая", L"Загадочная", L"Невозмутимая", L"Застенчивая",
+        L"Жизнерадостная", L"Царственная", L"Чудаковатая", L"Практичная"};
+    const auto index = static_cast<size_t>(persona);
+    return ru::active(true) ? russian[index] : archetypes[index].name;
+}
 
 const char* genderKey(Gender gender) {
     switch (gender) {
@@ -266,6 +273,7 @@ std::string geminiModel(std::string_view id) {
 
 const char* providerKey(Provider provider) {
     switch (provider) {
+    case Provider::deepseek: return "deepseek";
     case Provider::claude: return "claude";
     case Provider::ollama: return "ollama";
     case Provider::xai: return "xai";
@@ -278,6 +286,7 @@ std::optional<Provider> providerFromKey(std::string_view key) {
 }
 const wchar_t* providerName(Provider provider) {
     switch (provider) {
+    case Provider::deepseek: return L"DeepSeek";
     case Provider::claude: return L"Claude";
     case Provider::ollama: return L"Ollama";
     case Provider::xai: return L"xAI";
@@ -294,6 +303,7 @@ bool Connection::ready() const {
 
 Dialect Connection::dialect() const {
     switch (provider) {
+    case Provider::deepseek:
     case Provider::claude: return Dialect::claude;
     case Provider::ollama: return Dialect::ollama;
     case Provider::xai: return Dialect::responses;
@@ -308,6 +318,7 @@ std::string Connection::wireModel() const {
 
 std::wstring Connection::endpoint() const {
     switch (provider) {
+    case Provider::deepseek: return L"https://api.deepseek.com/anthropic/v1/messages";
     case Provider::claude: return L"https://api.anthropic.com/v1/messages";
     case Provider::ollama: return host + L"api/chat";
     case Provider::xai: return L"https://api.x.ai/v1/responses";
@@ -319,6 +330,7 @@ std::wstring Connection::endpoint() const {
 std::wstring Connection::headers() const {
     std::wstring out;
     switch (provider) {
+    case Provider::deepseek:
     case Provider::claude: out = L"x-api-key: " + token + L"\r\nanthropic-version: 2023-06-01\r\n"; break;
     case Provider::ollama: if (!token.empty()) out = L"Authorization: Bearer " + token + L"\r\n"; break;
     case Provider::xai: out = L"Authorization: Bearer " + token + L"\r\n"; break;
@@ -329,6 +341,9 @@ std::wstring Connection::headers() const {
 
 std::wstring Connection::label() const {
     switch (provider) {
+    case Provider::deepseek:
+        for (const auto& item : deepseek_models) if (model == item.id) return item.label;
+        return text_encoding::wideLenient(model);
     case Provider::claude:
         for (const auto& item : claude_models) if (model == item.id) return std::wstring(item.label) + L" · Anthropic";
         return text_encoding::wideLenient(model) + L" · Anthropic";
@@ -374,6 +389,10 @@ Connection resolve(Provider provider, const std::wstring& stored_host, const std
         if (result.model.empty() || grokModel(result.model)) result.model = default_model;
         key({L"GEMINI_API_KEY", L"GOOGLE_API_KEY"});
         break;
+    case Provider::deepseek:
+        if (result.model.empty()) result.model = deepseek_models.front().id;
+        key({L"DEEPSEEK_API_KEY"});
+        break;
     case Provider::claude:
         if (result.model.empty()) result.model = default_claude_model;
         key({L"ANTHROPIC_API_KEY"});
@@ -395,6 +414,7 @@ Connection resolve(Provider provider, const std::wstring& stored_host, const std
 namespace {
 std::filesystem::path tokenFile(const std::filesystem::path& config, Provider provider) {
     switch (provider) {
+    case Provider::deepseek: return config / L"companion_deepseek_key.dat";
     case Provider::claude: return config / L"companion_claude_key.dat";
     case Provider::ollama: return config / L"companion_ollama_key.dat";
     case Provider::xai: return config / L"companion_xai_key.dat";

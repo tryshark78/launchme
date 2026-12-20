@@ -288,7 +288,8 @@ void Launcher::cancelGameFocus() {
 void Launcher::pollGameFocus() {
     if (launch_focus_key_.empty()) return;
     const auto foreground = overlay_backend_.foreground();
-    const bool keep_for_intro = emulationIntroActive() && launch_focus_key_ == emulation_intro_key_;
+    const bool keep_for_intro = (emulationIntroActive() && launch_focus_key_ == emulation_intro_key_) ||
+        (launchAnimationActive() && emulation_intro_topmost_ && launch_focus_key_ == launch_artwork_key_);
     if (GetTickCount64() >= launch_focus_until_ || gameOverlayOpen() || (!keep_for_intro && foreground && foreground != hwnd_)) cancelGameFocus();
 }
 void Launcher::applyGameFocus(const GameActivityMessage& message) {
@@ -300,6 +301,44 @@ void Launcher::applyGameFocus(const GameActivityMessage& message) {
     // defer bringing it forward until the intro finishes or is skipped.
     if (emulationIntroActive() && launch_focus_key_ == emulation_intro_key_) {
         onEmulationIntroFocusProcesses(message.focus_processes);
+        return;
+    }
+    if (launchAnimationActive() && emulation_intro_topmost_ && launch_focus_key_ == launch_artwork_key_) {
+#ifdef _WIN32
+        // A small bootstrap splash can precede the game by several seconds. Keep the
+        // artwork behind it until a game-sized window exists. Allow windowed games too.
+        if ((launchFlags(pending_game_) & launch_flag::clients) &&
+            std::chrono::steady_clock::now() - *launch_animation_started_ < std::chrono::seconds(25)) {
+            RECT bounds{};
+            GetClientRect(hwnd_, &bounds);
+            struct Search {
+                const std::vector<GameProcess>& processes;
+                LONG width, height;
+                bool found = false;
+            } target{message.focus_processes, bounds.right / 2, bounds.bottom / 2};
+            EnumWindows([](HWND window, LPARAM data) -> BOOL {
+                auto& search = *reinterpret_cast<Search*>(data);
+                DWORD pid = 0;
+                GetWindowThreadProcessId(window, &pid);
+                if (std::none_of(search.processes.begin(), search.processes.end(),
+                    [pid](const auto& process) { return process.pid == pid; })) return TRUE;
+                RECT r{};
+                if (IsWindowVisible(window) && !GetWindow(window, GW_OWNER) && GetClientRect(window, &r) &&
+                    r.right >= search.width && r.bottom >= search.height && !(GetWindowLongPtrW(window, GWL_EXSTYLE) & WS_EX_TOOLWINDOW)) {
+                    search.found = true;
+                    return FALSE;
+                }
+                return TRUE;
+            }, reinterpret_cast<LPARAM>(&target));
+            if (!target.found) return;
+        }
+#endif
+        if (quick_resume_.focus(message.focus_processes)) {
+            leaveEmulationIntroTopmost(true);
+            endLaunchAnimation();
+            quick_resume_.focus(message.focus_processes);
+            cancelGameFocus();
+        }
         return;
     }
     if (overlay_backend_.foreground() == hwnd_ && quick_resume_.focus(message.focus_processes)) cancelGameFocus();
@@ -400,7 +439,8 @@ void Launcher::onGameActivity(std::unique_ptr<GameActivityMessage> message) {
     if (state_changed || !finished.empty() || history_changed) InvalidateRect(hwnd_, nullptr, FALSE);
     if (finished.empty()) return;
     // The started game ended (or never came): its picture, resting behind it, goes with it.
-    if (launchAnimationActive() && std::find(finished.begin(), finished.end(), launch_artwork_key_) != finished.end()) endLaunchAnimation();
+    if (home_transition_ != HomeTransition::closing && home_transition_ != HomeTransition::waiting &&
+        launchAnimationActive() && std::find(finished.begin(), finished.end(), launch_artwork_key_) != finished.end()) endLaunchAnimation();
     if (emulationIntroActive() && std::find(finished.begin(), finished.end(), emulation_intro_key_) != finished.end()) endEmulationIntro(false);
     {
         std::lock_guard lock(game_activity_jobs_->mutex);
@@ -424,7 +464,9 @@ void Launcher::onGameActivity(std::unique_ptr<GameActivityMessage> message) {
     if (update_.phase == UpdateState::Phase::ready && !update_.files.empty() && !blockingGame())
         showNotification(NotificationKind::download, tr(L"Aktualizacja gotowa"),
                          desktop_mode_ ? tr(L"Czeka w Ustawienia → System (albo ikona na górnym pasku)") : tr(L"Czeka w Ustawienia → System → Aktualizacje"), 0, {NoticeTarget::Action::updates});
-    if (!anyActiveSession() && !another_play) {
+    if (home_game_ && !launched_here_.contains(home_game_->key) &&
+        home_transition_ != HomeTransition::closing && home_transition_ != HomeTransition::waiting) home_game_.reset();
+    if (!anyActiveSession() && !another_play && home_transition_ != HomeTransition::waiting && home_transition_ != HomeTransition::closing) {
         audio_.resumeMusic();
         // The last game started here has ended: the launcher comes back, as a console's home
         // screen does, instead of leaving a pad user in the store client that started it.

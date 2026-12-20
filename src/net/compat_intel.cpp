@@ -226,7 +226,7 @@ std::optional<AntiCheatDb> loadAntiCheatDb(const std::filesystem::path& cache_fi
 }
 
 std::wstring statusBadgeLabel(const AntiCheatInfo& info) {
-    std::wstring label = L"Anti-Cheat: ";
+    std::wstring label = tr(L"Anti-Cheat: ");
     switch (info.status) {
     case AntiCheatStatus::supported: label += tr(L"Wspierany"); break;
     case AntiCheatStatus::running: label += tr(L"Działa"); break;

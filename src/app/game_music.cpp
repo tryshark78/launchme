@@ -218,7 +218,7 @@ void Launcher::tickGameMusic() {
     }
     if (!settings_.game_music || desktop_mode_ || !runtime_started_) {
         game_music_missing_ = false;
-        audio_.suppressMusic(settings_.game_music);
+        audio_.suppressMusic(settings_.game_music || wallpaper_audio_);
         if (!game_music_key_.empty() || audio_.gameMusicActive() || audio_.gameMusicPaused()) {
             stopGameMusic(false);
             game_music_key_.clear();
@@ -253,7 +253,7 @@ void Launcher::tickGameMusic() {
                                 bulkCoversOpen() || from_settings_screen;
     if (in_settings_ui) {
         audio_.pauseGameMusic(true);
-        audio_.suppressMusic(false);
+        audio_.suppressMusic(wallpaper_audio_);
         return;
     }
     audio_.pauseGameMusic(false);
@@ -262,7 +262,8 @@ void Launcher::tickGameMusic() {
     const auto key = game ? gameKey(*game) : std::string{};
     const auto now = std::chrono::steady_clock::now();
     if (key != game_music_key_) {
-        stopGameMusic(false);
+        game_music_generation_->fetch_add(1);
+        audio_.cancelPendingGameMusic();
         game_music_key_ = key;
         game_music_since_ = now;
         game_music_requested_ = false;
@@ -271,12 +272,17 @@ void Launcher::tickGameMusic() {
     if (key.empty()) {
         // Non-game tile or screen (Library, Store, consoles, Downloads, Profile, Glance, Tarot…):
         // fade in Launchme's theme once focus settles so quick scrolling past a tile stays smooth.
-        const bool settled = now - game_music_since_ >= std::chrono::milliseconds(350);
-        audio_.suppressMusic(!settled);
+        const bool settled = now - game_music_since_ >= std::chrono::seconds(2);
+        if (settled && !game_music_requested_) { audio_.clearGameMusic(false); game_music_requested_ = true; }
+        audio_.suppressMusic(wallpaper_audio_ || (!settled && audio_.gameMusicActive()));
         return;
     }
-    audio_.suppressMusic(!game_music_missing_);
-    if (game_music_requested_ || now - game_music_since_ < std::chrono::milliseconds(350)) return;
+    if (!game_music_requested_ && now - game_music_since_ < std::chrono::seconds(2)) {
+        audio_.suppressMusic(wallpaper_audio_ || audio_.gameMusicActive());
+        return;
+    }
+    audio_.suppressMusic(wallpaper_audio_ || !game_music_missing_);
+    if (game_music_requested_) return;
     game_music_requested_ = true;
 
     const uint64_t generation = game_music_generation_->fetch_add(1) + 1;
@@ -301,6 +307,7 @@ void Launcher::tickGameMusic() {
             auto message = std::make_unique<RemoteMessage>();
             message->run = [generation, key](Launcher& app) {
                 if (!app.settings_.game_music || app.desktop_mode_ || app.game_music_generation_->load() != generation || app.game_music_key_ != key) return;
+                app.audio_.clearGameMusic(false);
                 app.game_music_missing_ = true;
                 app.tickGameMusic();
             };

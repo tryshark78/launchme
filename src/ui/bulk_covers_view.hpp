@@ -10,9 +10,9 @@ struct State {
     int buttons() const { return progress.terminal() ? 1 : 2; }
 };
 inline std::wstring duration(uint64_t seconds) {
-    if (seconds >= 3600) return std::to_wstring(seconds / 3600) + L" h " + std::to_wstring(seconds / 60 % 60) + L" min";
-    if (seconds >= 60) return std::to_wstring(seconds / 60) + L" min " + std::to_wstring(seconds % 60) + L" s";
-    return std::to_wstring(seconds) + L" s";
+    if (seconds >= 3600) return std::to_wstring(seconds / 3600) + tr(L" h ") + std::to_wstring(seconds / 60 % 60) + tr(L" min");
+    if (seconds >= 60) return std::to_wstring(seconds / 60) + tr(L" min ") + std::to_wstring(seconds % 60) + tr(L" s");
+    return std::to_wstring(seconds) + tr(L" s");
 }
 inline const wchar_t* status(const State& s) {
     if (s.cancelling && !s.progress.terminal()) return tr(L"Anulowanie…");

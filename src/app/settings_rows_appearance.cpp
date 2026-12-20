@@ -228,6 +228,31 @@ void Launcher::settingsAppearanceRows() {
         return;
     }
     if (settings_state_.at(Page::backdrop)) {
+#ifdef _WIN32
+        const auto viewport = renderer_.viewport();
+        const bool narrow = viewport.width < viewport.height * 0.62f;
+        section(L"Wallpaper Engine");
+        add({Id::engine_enabled, Control::toggle, narrow ? L"Wallpaper Engine" : tr(L"Use Wallpaper Engine"), {}, {}, settings_.engine_enabled});
+        Row installed{Id::engine_library, engine_projects_.empty() ? Control::action : Control::choice,
+                      tr(L"My wallpapers"), tr(L"Choose an installed Wallpaper Engine background for TV mode.")};
+        installed.choices = engine_projects_;
+        for (size_t i = 0; i < installed.choices.size(); ++i) {
+            if (_wcsicmp(installed.choices[i].key.c_str(), settings_.engine_project.c_str()) != 0) continue;
+            installed.choice = static_cast<int>(i);
+            if (!narrow) installed.value = installed.choices[i].label;
+            break;
+        }
+        add(std::move(installed));
+        add({Id::wallpaper_menu_music, Control::toggle, narrow ? tr(L"Menu theme") : tr(L"Keep original menu music"),
+             tr(L"Mute wallpaper audio and play the menu theme."), {}, settings_.wallpaper_menu_music});
+        add({Id::wallpaper_volume, Control::slider, narrow ? tr(L"Dźwięk") : tr(L"Wallpaper volume"), {},
+             std::to_wstring(settings_.wallpaper_volume) + L"%", false, settings_.wallpaper_volume / 100.0f});
+        add({Id::wallpaper_speed, Control::slider, narrow ? tr(L"Tempo") : tr(L"Wallpaper speed"), {},
+             std::to_wstring(settings_.wallpaper_speed) + L"%", false, (settings_.wallpaper_speed - 50) / 150.0f});
+        add({Id::engine_exe, Control::action, narrow ? L"EXE" : L"wallpaper64.exe", settings_.engine_exe.wstring()});
+        add({Id::engine_find, Control::action, narrow ? L"Steam" : tr(L"Find in Steam libraries"), {}, tr(L"Szukaj")});
+        add({Id::engine_project, Control::action, narrow ? L"JSON" : L"project.json", settings_.engine_project.wstring()});
+#endif
         // The wallpaper (src/app/wallpaper.cpp): which one, and where it shows.
         if (!desktop_mode_) section(tr(L"Tapeta"));
         if (!desktop_mode_) add({Id::wallpaper_pick, Control::action, tr(L"Tapeta"), wallpaperDescription(), wallpaperLabel()});
@@ -285,6 +310,7 @@ void Launcher::settingsAppearanceRows() {
             sidebarRows();
         }
         section(tr(L"Tryb TV"));
+        pageRow(Page::backdrop, tr(L"Tło i szkło"), tr(L"Use Wallpaper Engine"), L"Wallpaper Engine");
         if (desktop_mode_) {
             // Dostosuj wygląd (live preview, wallpaper, tiles, colours, fonts) works on Tryb TV's screens only.
             add({Id::theme_studio, Control::action, tr(L"Wygląd trybu TV"),

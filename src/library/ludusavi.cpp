@@ -1,3 +1,4 @@
+#include "../i18n/i18n.hpp"
 #include "ludusavi.hpp"
 #include "../platform/file_io.hpp"
 #include "../net/http.hpp"
@@ -78,9 +79,9 @@ std::wstring install(const std::filesystem::path& data) {
     const auto latest = httpGet(L"https://api.github.com/repos/mtkennerly/ludusavi/releases/latest", L"", 2 * 1024 * 1024);
     if (latest.status != 200) return L"GitHub: " + std::to_wstring(latest.status);
     const auto release = parseLatest(std::string_view(reinterpret_cast<const char*>(latest.body.data()), latest.body.size()));
-    if (!release) return L"No Ludusavi package for this system";
+    if (!release) return tr(L"Brak pakietu Ludusavi dla tego systemu");
     const auto package = httpGet(release->url, L"", 128 * 1024 * 1024);
-    if (package.status != 200 || package.body.size() < 1024) return L"Download failed: " + std::to_wstring(package.status);
+    if (package.status != 200 || package.body.size() < 1024) return tr(L"Błąd pobierania: ") + std::to_wstring(package.status);
     // Unpacked beside the tool's folder first: a failed or partial unpack never leaves a program
     // that find() would pick up (and that would hide the download button).
     const auto folder = ownFolder(data);
@@ -89,7 +90,7 @@ std::wstring install(const std::filesystem::path& data) {
     std::filesystem::remove_all(staging, ec);
     std::filesystem::create_directories(staging, ec);
     const auto archive = staging / text_encoding::wideLenient(release->asset);
-    if (!atomic_file::write(archive, std::span<const uint8_t>(package.body))) return L"Cannot write " + archive.wstring();
+    if (!atomic_file::write(archive, std::span<const uint8_t>(package.body))) return tr(L"Nie można zapisać ") + archive.wstring();
     // tar unpacks both: Windows 10's bsdtar reads the zip, Linux's the tar.gz.
 #ifdef _WIN32
     const auto system = system_info::environment(L"SystemRoot", 260).value_or(L"C:\\Windows");
@@ -100,13 +101,13 @@ std::wstring install(const std::filesystem::path& data) {
     const auto result = helper_process::run(tar, staging, {L"-xf", archive.wstring(), L"-C", staging.wstring()}, {}, [] { return false; });
     std::filesystem::remove(archive, ec);
     const auto program = staging / program_name;
-    if (!result.ok || !isFile(program)) { std::filesystem::remove_all(staging, ec); return L"Cannot unpack " + text_encoding::wideLenient(release->asset); }
+    if (!result.ok || !isFile(program)) { std::filesystem::remove_all(staging, ec); return tr(L"Nie można rozpakować ") + text_encoding::wideLenient(release->asset); }
 #ifndef _WIN32
     ::chmod(program.c_str(), 0755);
 #endif
     std::filesystem::remove_all(folder, ec);
     std::filesystem::rename(staging, folder, ec);
-    if (ec) { std::filesystem::remove_all(staging, ec); return L"Cannot replace " + folder.wstring(); }
+    if (ec) { std::filesystem::remove_all(staging, ec); return tr(L"Nie można zastąpić ") + folder.wstring(); }
     return {};
 }
 

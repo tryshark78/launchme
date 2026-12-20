@@ -198,7 +198,7 @@ void Renderer::drawDashboardTile(int index, float drawer_left, bool focus_frame)
             value = fpsNumber(reading.fps) + L" FPS";
             const double ms = reading.frametime_ms > 0 ? reading.frametime_ms : (reading.fps > 0 ? 1000.0 / reading.fps : 0.0);
             if (context_->fps_frametime && ms > 0) {
-                caption = frametimeNumber(ms) + L" ms";
+                caption = frametimeNumber(ms) + tr(L" ms");
                 if (context_->fps_frametime_spike && reading.frametime_max_ms > 0)
                     caption += L" (max " + frametimeNumber(reading.frametime_max_ms) + L")";
             }
@@ -472,7 +472,7 @@ bool Renderer::paintHud(const ViewContext& context) {
                 lines.push_back(std::move(line));
                 if (context.fps_frametime) {
                     const double ms = reading.frametime_ms > 0 ? reading.frametime_ms : (reading.fps > 0 ? 1000.0 / reading.fps : 0.0);
-                    std::wstring ft_val = ready && ms > 0 ? frametimeNumber(ms) + L" ms" : std::wstring(L"-");
+                    std::wstring ft_val = ready && ms > 0 ? frametimeNumber(ms) + tr(L" ms") : std::wstring(L"-");
                     if (ready && context.fps_frametime_spike && reading.frametime_max_ms > 0)
                         ft_val += L"   max " + frametimeNumber(reading.frametime_max_ms);
                     const bool hitch = ready && std::max(ms, context.fps_frametime_spike ? reading.frametime_max_ms : 0.0) > 33.3;

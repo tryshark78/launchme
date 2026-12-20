@@ -86,14 +86,15 @@ int main() {
         i18n::matches(L"Portal 2", L"Ładowanie nazwy…")) return 6;
     const auto system = i18n::systemLanguage();
     if (system != i18n::Language::pl && system != i18n::Language::en && system != i18n::Language::pt_br &&
-        system != i18n::Language::es && system != i18n::Language::de && system != i18n::Language::fr) return 7;
+        system != i18n::Language::es && system != i18n::Language::de && system != i18n::Language::fr && system != i18n::Language::ru) return 7;
 
-    // (d) Portuguese (Brazil), Spanish, German and French: every key also in the English table, one text per key, the
+    // (d) Portuguese (Brazil), Spanish, German, French and Russian: every key also in the English table, one text per key, the
     // English's spacing, line breaks and placeholders kept; a key without one falls back to English.
     for (const auto& [name, entries, language] : {std::tuple{"pt-BR", i18n::portugueseEntries(), i18n::Language::pt_br},
                                                   std::tuple{"es", i18n::spanishEntries(), i18n::Language::es},
                                                   std::tuple{"de", i18n::germanEntries(), i18n::Language::de},
-                                                  std::tuple{"fr", i18n::frenchEntries(), i18n::Language::fr}}) {
+                                                  std::tuple{"fr", i18n::frenchEntries(), i18n::Language::fr},
+                                                  std::tuple{"ru", i18n::russianEntries(), i18n::Language::ru}}) {
         std::map<std::wstring, std::wstring> own;
         for (const auto& entry : entries) {
             if (!entry.polish || !entry.english || !*entry.polish || !*entry.english) { std::cerr << "Empty " << name << " entry\n"; return 20; }
@@ -109,6 +110,11 @@ int main() {
                 std::cerr << name << ": \"" << utf8(entry.polish) << "\" changes the English text's spacing, line breaks or placeholders\n";
                 return 23;
             }
+        }
+        if (language == i18n::Language::ru && own.size() != table.size()) {
+            for (const auto& [key, _] : table)
+                if (!own.contains(key)) std::cerr << "Missing Russian entry: " << utf8(key) << '\n';
+            return 31;
         }
         i18n::setLanguage(language);
         if (own.contains(L"Graj") && std::wstring(tr(L"Graj")) != own.at(L"Graj")) return 24;
@@ -127,6 +133,16 @@ int main() {
     if (std::wstring(i18n::localeName()) != L"fr-FR" || std::wstring(i18n::steamLanguage()) != L"french") return 30;
     i18n::setLanguage(i18n::Language::pl);
     if (i18n::english()) return 29;
+    i18n::setLanguage(i18n::Language::ru);
+    if (std::wstring(i18n::localeName()) != L"ru-RU" || std::wstring(i18n::steamLanguage()) != L"russian" ||
+        std::wstring(tr(L"Graj")) != L"Играть" || tr(std::wstring_view(L"Ustawienia")) != L"Настройки" ||
+        !i18n::matches(L"Играть", L"Graj") || wide(utf8(L"Ёжик в тумане")) != L"Ёжик в тумане") return 32;
+
+    const auto games = [](size_t count) { return std::wstring_view(i18n::countForm(count, L" gra", L" gry", L" gier")); };
+    if (games(0) != L" игр" || games(1) != L" игра" || games(4) != L" игры" || games(11) != L" игр" ||
+        games(21) != L" игра" || games(22) != L" игры" || games(111) != L" игр" || games(114) != L" игр") return 33;
+    i18n::setLanguage(i18n::Language::pl);
+    if (games(21) != L" gier" || games(22) != L" gry") return 34;
 
     // (a) Every key used in src/ has an English entry.
     const auto root = std::filesystem::path(wide(LAUNCHME_SOURCE_DIR)) / L"src";

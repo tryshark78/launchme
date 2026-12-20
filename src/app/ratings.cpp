@@ -286,5 +286,5 @@ void Launcher::openRatingSource() {
 void Launcher::onCacheCompacted(std::unique_ptr<CacheCompactedMessage> message) {
     if (message->saved < 16 * 1024 * 1024) return; // Not worth a word.
     showNotification(NotificationKind::launch, tr(L"Grafiki"),
-                     tr(L"Zmniejszono cache grafik o ") + std::to_wstring(message->saved / (1024 * 1024)) + L" MB");
+                     tr(L"Zmniejszono cache grafik o ") + std::to_wstring(message->saved / (1024 * 1024)) + tr(L" MB"));
 }

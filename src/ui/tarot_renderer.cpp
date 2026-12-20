@@ -97,7 +97,7 @@ bool Renderer::createTarotFonts() {
         out.Reset();
         for (const auto* family : families)
             if (installed(family) && SUCCEEDED(dwrite_->CreateTextFormat(family, nullptr, weight, style, DWRITE_FONT_STRETCH_NORMAL,
-                                                                         size, L"pl-PL", out.GetAddressOf()))) break;
+                                                                         size, i18n::localeName(), out.GetAddressOf()))) break;
         if (!out && !font(out, size, weight)) return false;
         out->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
         out->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_NEAR);

@@ -150,6 +150,13 @@ bool VideoPlayer::transfer(void* texture, uint32_t width, uint32_t height) {
     return SUCCEEDED(engine_->TransferVideoFrame(static_cast<ID3D11Texture2D*>(texture), &source, &destination, &border));
 }
 
+void VideoPlayer::setRate(double rate) {
+    auto& engine = impl_->engine_;
+    if (!engine) return;
+    if (engine->GetDefaultPlaybackRate() != rate) engine->SetDefaultPlaybackRate(rate);
+    if (engine->GetPlaybackRate() != rate) engine->SetPlaybackRate(rate);
+}
+
 void VideoPlayer::setVolume(double volume) {
     auto& engine_ = impl_->engine_;
     if (!engine_) return;

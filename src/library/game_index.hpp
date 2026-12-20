@@ -6,6 +6,7 @@
 // most trusted source that has it. Queries filter and sort structured fields: no vector search.
 // Pure and UI-free: src/app/game_index.cpp feeds it on a worker; the companion's tools
 // (src/net/companion_tools.hpp), Szczegóły and the library read it.
+#include "../i18n/i18n.hpp"
 #include <array>
 #include <cstdint>
 #include <optional>
@@ -30,10 +31,16 @@ struct Date {
 Date parseDate(std::wstring_view text);
 Date dateFromUnix(uint64_t seconds);
 // For people: "1 listopada 1998" / "Nov 1, 1998", "listopad 1998" / "Nov 1998", "1998".
-std::wstring dateLabel(const Date& date, bool english);
+std::wstring dateLabel(const Date& date, i18n::Language language);
+inline std::wstring dateLabel(const Date& date, bool english) {
+    return dateLabel(date, english ? i18n::Language::en : i18n::Language::pl);
+}
 // A source's release date as shown: a full day ("2023-09-17", "12 Nov, 2020") in one format,
 // dateLabel's; anything less precise or not a date ("Q4 2024", "Wkrótce") as written.
-std::wstring releaseLabel(std::wstring_view text, bool english);
+std::wstring releaseLabel(std::wstring_view text, i18n::Language language);
+inline std::wstring releaseLabel(std::wstring_view text, bool english) {
+    return releaseLabel(text, english ? i18n::Language::en : i18n::Language::pl);
+}
 
 // Sources in no particular order; priorities are per field (game_index.cpp).
 // achievements: counts from an achievements plugin (games outside Steam, src/app/plugin_achievements.cpp).
@@ -120,7 +127,10 @@ std::wstring fold(std::wstring_view text);
 // The English name of a Polish genre/tag word ("przygodowa" → "adventure"); the input when unknown.
 std::wstring canonicalGenre(std::wstring_view name);
 // A genre's name for the UI ("Adventure" → "Przygodowe" in Polish).
-std::wstring genreLabel(std::wstring_view name, bool english);
+std::wstring genreLabel(std::wstring_view name, i18n::Language language);
+inline std::wstring genreLabel(std::wstring_view name, bool english) {
+    return genreLabel(name, english ? i18n::Language::en : i18n::Language::pl);
+}
 
 class Index {
 public:

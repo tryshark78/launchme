@@ -431,6 +431,7 @@ struct ViewContext {
     float launch_animation_seconds = -1; // -1 inactive; a brief zoom of the launched game's cover.
     float launch_animation_ending = -1;  // Seconds into its fade-out; -1 while it stays.
     std::wstring launch_animation_title;
+    const wchar_t* launch_status = nullptr;
     size_t launch_artwork_index = static_cast<size_t>(-1);
     int menu_selected = 0;
     std::vector<std::wstring> menu_plugins;

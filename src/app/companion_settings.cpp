@@ -1,6 +1,7 @@
 // Settings → Asystent: her rows (the switch, look, model and connection, voice
 // and memory; her photos' rows are in companion_photos.cpp) and their actions.
 #include "launcher.hpp"
+#include "../app/companion_labels_ru.hpp"
 #include "../platform/unix_time.hpp"
 #include "../net/web_search.hpp"
 #include "../platform/text_encoding.hpp"
@@ -12,12 +13,13 @@ using namespace settings_ui;
 namespace {
 // Temporarily hidden controls; their preferences, persistence and runtime behavior remain available.
 constexpr bool show_advanced_controls = false;
-// The models offered for a provider (Ollama has a name field instead): Google's Gemini, Claude's
+// The models offered for a provider (Ollama has a name field instead): Google's Gemini, DeepSeek, Claude's
 // families, xAI's Grok.
 std::vector<companion::ModelInfo> companionModelChoices(companion::Provider provider) {
     using companion::Provider;
     std::vector<companion::ModelInfo> out;
     if (provider == Provider::claude) for (const auto& item : companion::claude_models) out.push_back({item.id, item.label});
+    else if (provider == Provider::deepseek) out.assign(companion::deepseek_models.begin(), companion::deepseek_models.end());
     else if (provider == Provider::xai) out.assign(companion::xai_models.begin(), companion::xai_models.end());
     else out.assign(companion::models.begin(), companion::models.end());
     return out;
@@ -45,7 +47,7 @@ std::vector<settings_ui::Row> Launcher::companionSettingsRows() const {
     std::vector<Row> rows;
     const auto section = [&](const wchar_t* title) { rows.back().section = title; }; // On the row just added.
     rows.push_back({Id::companion, Control::toggle, tr(L"Towarzyszka AI"),
-        tr(L"Animowana postać na ekranie głównym (w Flix pasek u góry) i czat z nią: C, L2/LT albo kliknięcie. Reaguje na twoje gry; odpowiada wybrany model (Gemini, Claude, Grok albo Ollama)."), {},
+        tr(L"Animowana postać na ekranie głównym (w Flix pasek u góry) i czat z nią: C, L2/LT albo kliknięcie. Reaguje na twoje gry; odpowiada wybrany model (Gemini, DeepSeek, Claude, Grok albo Ollama)."), {},
         settings_.companion});
     section(tr(L"Towarzyszka AI"));
     // Her files (companion_assets.cpp): the switch stays off until they are here; the row under it fetches them.
@@ -59,7 +61,7 @@ std::vector<settings_ui::Row> Launcher::companionSettingsRows() const {
     Row look{Id::companion_look, Control::avatar, tr(L"Postać"), tr(L"Kto z tobą rozmawia (←/→): każda ma swój stały charakter, zainteresowania, emocje i stroje.")};
     for (const auto& character : companion::characters()) look.choices.push_back({character.name});
     look.choice = static_cast<int>(companionLook());
-    look.value = companion::name(companionLook());
+    look.value = companion::ru::label(companion::name(companionLook()));
     rows.push_back(std::move(look));
     // Who she talks with: she calls you by your name or nickname and says "on"/"ona", never "gracz".
     rows.push_back({Id::companion_user_name, Control::text, tr(L"Twoje imię lub ksywka"),
@@ -83,7 +85,7 @@ std::vector<settings_ui::Row> Launcher::companionSettingsRows() const {
         // Where they live: one city for all of them, then the chosen one's own over it. The city's
         // clock decides when she sleeps; her corner of it the model makes up.
         const bool en = english();
-        const auto label = [&](const companion::City& city) { return city.home(en) + L" (" + utcLabel(city.utc_offset) + L")"; };
+        const auto label = [&](const companion::City& city) { return companion::ru::label(city.home(en)) + L" (" + utcLabel(city.utc_offset) + L")"; };
         Row all{Id::companion_city, Control::choice, tr(L"Wspólne miasto"),
             tr(L"Jedno miasto dla wszystkich: jego strefa czasowa ustala, kiedy śpią, a dzielnicę i mieszkanie wymyślają same. Każda u siebie: jak w jej opisie (Europa i Tokio).")};
         all.choices.push_back({tr(L"Każda u siebie")});
@@ -99,11 +101,11 @@ std::vector<settings_ui::Row> Launcher::companionSettingsRows() const {
         const auto key = std::string(companion::lookKey(chosen));
         const auto* her = companion::character(chosen);
         const auto own = settings_.companion_cities.find(key);
-        Row city{Id::companion_city_own, Control::choice, std::wstring(tr(L"Miasto: ")) + companion::name(chosen)};
+        Row city{Id::companion_city_own, Control::choice, std::wstring(tr(L"Miasto: ")) + companion::ru::label(companion::name(chosen))};
         std::wstring hers; // Her own city, from her character.txt.
         if (her) {
             const auto& home = en && !her->home_en.empty() ? her->home_en : her->home_pl;
-            hers = home.substr(0, std::min(home.find(L','), home.find(L" -")));
+            hers = companion::ru::label(home.substr(0, std::min(home.find(L','), home.find(L" -"))));
         }
         city.choices.push_back({tr(L"Jak wszystkie")});
         city.choices.push_back({hers.empty() ? std::wstring(tr(L"U siebie")) : std::wstring(tr(L"U siebie: ")) + hers});
@@ -119,7 +121,7 @@ std::vector<settings_ui::Row> Launcher::companionSettingsRows() const {
             if (const auto clock = companion::localClock(*her, unix_time::now())) {
                 const auto two = [](int value) { return (value < 10 ? L"0" : L"") + std::to_wstring(value); };
                 const auto& home = her->home(en);
-                city.description += std::wstring(tr(L" Teraz: ")) + home.substr(0, std::min(home.find(L','), home.find(L" -"))) + tr(L", godz. ") +
+                city.description += std::wstring(tr(L" Teraz: ")) + companion::ru::label(home.substr(0, std::min(home.find(L','), home.find(L" -")))) + tr(L", godz. ") +
                                     two(clock->hour) + L":" + two(clock->minute) +
                                     (companionAsleep(chosen) ? std::wstring(tr(L" (śpi)")) : std::wstring{}) + L".";
             }
@@ -158,7 +160,7 @@ std::vector<settings_ui::Row> Launcher::companionSettingsRows() const {
         rows.push_back(std::move(row));
     };
     {
-        static constexpr std::array<const wchar_t*, companion::provider_count> names{L"Gemini", L"Claude", L"Ollama", L"Grok"};
+        static constexpr std::array<const wchar_t*, companion::provider_count> names{L"Gemini", L"Claude", L"Ollama", L"Grok", L"DeepSeek"};
         const auto access = companionAccess();
         const auto connection = access.resolve();
         tile(Page::companion_model, tr(L"Model AI"),
@@ -254,9 +256,9 @@ std::vector<settings_ui::Row> Launcher::companionModelRows() const {
     const auto access = companionAccess();
     static constexpr std::array<const wchar_t*, companion::provider_count> providers{
         trKey(L"Gemini - klucz API Google"), trKey(L"Claude - klucz API Anthropic"), trKey(L"Ollama - własny serwer"),
-        trKey(L"Grok - klucz API xAI")};
+        trKey(L"Grok - klucz API xAI"), L"DeepSeek"};
     Row provider{Id::companion_provider, Control::choice, tr(L"Dostawca modelu"),
-        tr(L"Kto za nią odpowiada: twój klucz Gemini, Claude lub xAI (Grok) albo serwer Ollama (na tym komputerze, w sieci domowej lub w chmurze).")};
+        tr(L"Kto za nią odpowiada: twój klucz Gemini, DeepSeek, Claude lub xAI (Grok) albo serwer Ollama (na tym komputerze, w sieci domowej lub w chmurze).")};
     for (const auto* item : providers) provider.choices.push_back({tr(item)});
     provider.choice = static_cast<int>(access.provider);
     provider.value = provider.choices[provider.choice].label;
@@ -270,6 +272,7 @@ std::vector<settings_ui::Row> Launcher::companionModelRows() const {
         const bool claude = access.provider == Provider::claude;
         Row model{Id::companion_model, Control::choice, tr(L"Model"),
             claude ? tr(L"Najnowszy model wybranej rodziny, jaki daje twój klucz.") :
+            access.provider == Provider::deepseek ? L"DeepSeek API · platform.deepseek.com" :
             access.provider == Provider::xai ? tr(L"Grok przez API xAI; myśli krótko (reasoning: low), więc odpowiada w kilka sekund.") :
             tr(L"Gemini przez API Google (AI Studio).")};
         model.choice = -1;
@@ -307,6 +310,10 @@ std::vector<settings_ui::Row> Launcher::companionModelRows() const {
     case Provider::claude:
         key(trKey(L"Klucz API Claude"), trKey(L"Z konsoli Anthropic (console.anthropic.com). Bez niego: ANTHROPIC_API_KEY. Wpisany tutaj jest szyfrowany dla twojego konta Windows."),
             L"ANTHROPIC_API_KEY", false);
+        break;
+    case Provider::deepseek:
+        key(trKey(L"Klucz API DeepSeek"), trKey(L"Z konsoli DeepSeek (platform.deepseek.com). Bez niego: DEEPSEEK_API_KEY. Wpisany tutaj jest szyfrowany dla twojego konta Windows."),
+            L"DEEPSEEK_API_KEY", false);
         break;
     case Provider::xai:
         key(trKey(L"Klucz API xAI"), trKey(L"Z konsoli xAI (console.x.ai). Bez niego: XAI_API_KEY. Wpisany tutaj jest szyfrowany dla twojego konta Windows."),
@@ -575,6 +582,7 @@ bool Launcher::companionSetting(const Row& row) {
             if (settings_state_.choice >= 0 && settings_state_.choice < static_cast<int>(choices.size())) {
                 const std::string id = choices[static_cast<size_t>(settings_state_.choice)].id;
                 (provider == companion::Provider::claude ? settings_.companion_claude_model :
+                 provider == companion::Provider::deepseek ? settings_.companion_deepseek_model :
                  provider == companion::Provider::xai ? settings_.companion_xai_model : settings_.companion_model) = id;
             }
             companion_.model_label.clear();

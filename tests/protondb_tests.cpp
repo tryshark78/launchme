@@ -30,6 +30,7 @@ int main() {
 
     // Labels.
     protondb::Summary both{"gold", "platinum", 10, 2};
+    check(protondb::label(both, i18n::Language::ru) == L"ProtonDB: Золото (сейчас Платина) · Steam Deck: Можно играть", "Russian label");
     check(protondb::label(both, true) == L"ProtonDB: Gold (now Platinum) · Steam Deck: Playable", "English label");
     check(protondb::label(both, false) == L"ProtonDB: Złoto (ostatnio Platyna) · Steam Deck: Grywalna", "Polish label");
     check(protondb::label({}, true).empty() && protondb::label({"pending", "", 0, 0}, true).empty(), "nothing known");

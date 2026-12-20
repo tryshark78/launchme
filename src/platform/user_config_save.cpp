@@ -201,6 +201,12 @@ bool saveAppSettings(const AppSettings& settings, const std::filesystem::path& f
     }
     output << "wallpaper=" << (settings.wallpaper == AppSettings::WallpaperKind::picture ? "picture" :
                                settings.wallpaper == AppSettings::WallpaperKind::video ? "video" : "none") << '\n';
+    output << "wallpaper_menu_music=" << settings.wallpaper_menu_music << '\n';
+    output << "wallpaper_speed=" << settings.wallpaper_speed << '\n';
+    output << "wallpaper_volume=" << settings.wallpaper_volume << '\n';
+    output << "engine_enabled=" << settings.engine_enabled << '\n';
+    output << "engine_exe=" << text_encoding::utf8Lenient(settings.engine_exe.wstring()) << '\n';
+    output << "engine_project=" << text_encoding::utf8Lenient(settings.engine_project.wstring()) << '\n';
     output << "wallpaper_file=" << text_encoding::utf8Lenient(settings.wallpaper_file.wstring()) << '\n';
     output << "wallpaper_id=" << settings.wallpaper_id << '\n';
     output << "wallpaper_snitch=" << settings.wallpaper_snitch << '\n';
@@ -288,7 +294,8 @@ bool saveAppSettings(const AppSettings& settings, const std::filesystem::path& f
                               settings.language == AppSettings::LanguageChoice::pt_br ? "pt-BR" :
                               settings.language == AppSettings::LanguageChoice::es ? "es" :
                               settings.language == AppSettings::LanguageChoice::de ? "de" :
-                              settings.language == AppSettings::LanguageChoice::fr ? "fr" : "system") << '\n';
+                              settings.language == AppSettings::LanguageChoice::fr ? "fr" :
+                              settings.language == AppSettings::LanguageChoice::ru ? "ru" : "system") << '\n';
     output << "tile_shape=" << (settings.tile_shape == AppSettings::TileShape::rounded ? "rounded" :
                                 settings.tile_shape == AppSettings::TileShape::square ? "square" : "squircle") << '\n';
     output << "panel_borders=" << settings.panel_borders << '\n';
@@ -332,6 +339,7 @@ bool saveAppSettings(const AppSettings& settings, const std::filesystem::path& f
     for (const auto& [look, city] : settings.companion_cities)
         if (!city.empty()) output << "companion_city_" << look << '=' << city << '\n';
     output << "companion_provider=" << AppSettings::companion_provider_keys[static_cast<size_t>(settings.companion_provider)] << '\n';
+    output << "companion_deepseek_model=" << settings.companion_deepseek_model << '\n';
     output << "companion_claude_model=" << settings.companion_claude_model << '\n';
     output << "companion_ollama_model=" << settings.companion_ollama_model << '\n';
     output << "companion_ollama_host=" << text_encoding::utf8Lenient(settings.companion_ollama_host) << '\n';

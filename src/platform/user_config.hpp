@@ -172,11 +172,12 @@ struct AppSettings {
     // Who answers for her (companion::Provider, same order): Gemini, Claude or Grok (xAI) with the
     // user's own API key, or an Ollama server. Keys are stored apart (DPAPI) per provider. A saved
     // provider that is gone (Foundry, before 0.9.7) loads as Gemini.
-    enum class CompanionProvider { gemini, claude, ollama, xai };
-    static constexpr std::array<const char*, 4> companion_provider_keys{"gemini", "claude", "ollama", "xai"};
+    enum class CompanionProvider { gemini, claude, ollama, xai, deepseek };
+    static constexpr std::array<const char*, 5> companion_provider_keys{"gemini", "claude", "ollama", "xai", "deepseek"};
     CompanionProvider companion_provider = CompanionProvider::gemini; // A free Google AI Studio key is enough.
     std::string companion_model = "gemini-3-8-flash";   // Gemini: our model ID (sent as gemini-3.8-flash).
     std::string companion_xai_model = "grok-4-7";       // xAI: our Grok ID (sent as grok-4.7).
+    std::string companion_deepseek_model = "deepseek-flash";
     std::string companion_claude_model = "auto-opus";   // auto-opus / auto-sonnet / auto-haiku: the newest of the family; or an exact ID.
     std::string companion_ollama_model;                 // Empty: the first model the server has.
     std::wstring companion_ollama_host;                 // Empty: OLLAMA_HOST or http://127.0.0.1:11434.
@@ -366,7 +367,7 @@ struct AppSettings {
     bool game_music_normalize = true; // Brings every soundtrack to one loudness as it loads.
     int game_music_space_mb = 500;  // Game music cache limit in MB (100, 250, 500, 1000, 2000); oldest-played go first.
     // Tłumacz opisy gier (src/app/description_translation.cpp): games' descriptions in translate_language
-    // ("pl", "en", "de", "es", "fr", "pt-BR"; empty: the interface's), by DeepL (deepl_api_key.txt) or, with
+    // ("pl", "en", "de", "es", "fr", "pt-BR", "ru"; empty: the interface's), by DeepL (deepl_api_key.txt) or, with
     // companion_translates while the assistant is on, by her model. Each text once; the player's own stay.
     bool translate_descriptions = false;
     std::string translate_language;
@@ -388,7 +389,7 @@ struct AppSettings {
     enum class AcceptAction { launch, details };
     AcceptAction accept_action = AcceptAction::details;
     // Interface language; system follows the Windows display language (Polish, Portuguese, Spanish or English).
-    enum class LanguageChoice { system, pl, en, pt_br, es, de, fr };
+    enum class LanguageChoice { system, pl, en, pt_br, es, de, fr, ru };
     LanguageChoice language = LanguageChoice::system;
     std::unordered_set<std::string> hidden_collections;
     std::vector<std::string> collection_order;
@@ -532,6 +533,10 @@ struct AppSettings {
     // disk, kept in <config>\wallpapers; none: the launcher's own animated backdrop stays.
     enum class WallpaperKind { none, picture, video };
     WallpaperKind wallpaper = WallpaperKind::none;
+    bool engine_enabled = false;
+    bool wallpaper_menu_music = true;
+    int wallpaper_volume = 40, wallpaper_speed = 100;
+    std::filesystem::path engine_exe, engine_project;
     std::filesystem::path wallpaper_file;
     uint32_t wallpaper_id = 0; // Its gallery entry (the check mark in the picker).
     // Where it shows: snitch's backdrop, Settings and the menu screens, Zmień grafikę, and home tiles

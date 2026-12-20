@@ -1,4 +1,5 @@
 #include "companion_chats.hpp"
+#include "../net/companion_ru.hpp"
 #include "companion_affinity.hpp"
 #include "json.hpp"
 #include "../library/game_index.hpp"
@@ -342,13 +343,18 @@ std::wstring label(uint64_t local_seconds, bool english) {
     static constexpr const wchar_t* months[] = {L"Jan", L"Feb", L"Mar", L"Apr", L"May", L"Jun", L"Jul", L"Aug", L"Sep", L"Oct", L"Nov", L"Dec"};
     const auto at = civil(local_seconds);
     const auto time = two(at.hour) + L":" + two(at.minute);
-    if (english) return std::wstring(months[std::clamp(at.month, 1, 12) - 1]) + L" " + std::to_wstring(at.day) + L" · " + time;
+    if (english && !ru::active(english)) return std::wstring(months[std::clamp(at.month, 1, 12) - 1]) + L" " + std::to_wstring(at.day) + L" · " + time;
     return two(at.day) + L"." + two(at.month) + L" · " + time;
 }
 
 std::wstring ago(uint64_t then, uint64_t now, bool english) {
     const auto a = dayOf(then), b = dayOf(now);
     const uint64_t days = b > a ? b - a : 0;
+    if (ru::active(english)) {
+        if (days < 2) return days ? L"вчера" : L"сегодня";
+        const auto n = days % 100, last = days % 10;
+        return std::to_wstring(days) + (n >= 11 && n <= 14 ? L" дней" : last == 1 ? L" день" : last >= 2 && last <= 4 ? L" дня" : L" дней") + L" назад";
+    }
     if (english) return days == 0 ? L"today" : days == 1 ? L"yesterday" : std::to_wstring(days) + L" days ago";
     return days == 0 ? L"dziś" : days == 1 ? L"wczoraj" : std::to_wstring(days) + L" dni temu";
 }
@@ -356,6 +362,10 @@ std::wstring ago(uint64_t then, uint64_t now, bool english) {
 std::wstring duration(uint64_t seconds, bool english) {
     const uint64_t minutes = std::max<uint64_t>(1, (seconds + 59) / 60);
     const uint64_t hours = minutes / 60, rest = minutes % 60;
+    if (ru::active(english)) {
+        if (!hours) return std::to_wstring(minutes) + L" мин";
+        return std::to_wstring(hours) + L" ч" + (rest ? L" " + std::to_wstring(rest) + L" мин" : L"");
+    }
     if (!hours) return std::to_wstring(minutes) + L" min";
     const std::wstring h = std::to_wstring(hours) + (english ? L" h" : L" godz.");
     return rest ? h + L" " + std::to_wstring(rest) + L" min" : h;
@@ -404,6 +414,14 @@ std::wstring bedtimeKickoff(bool english) {
 }
 
 std::wstring farewellLine(Persona persona, bool english, uint32_t seed, bool bedtime) {
+    if (ru::active(english)) {
+        static constexpr std::array<const wchar_t*, persona_count> bye{
+            L"[excited]Пока! Удачной игры!", L"[smug]Ладно, до встречи!", L"[smile]До скорого!",
+            L"[cool]На сегодня всё. Пока.", L"[shy]Спасибо за разговор… Пока!", L"[smile]Было здорово поболтать!",
+            L"[smug]Аудиенция окончена!", L"[playful]Исчезаю! До следующей серии!", L"[sleepy]Всё, я на перерыв."};
+        if (bedtime) return seed % 2 ? L"[sleepy]Пора спать. До завтра!" : L"[sleepy]Уже засыпаю… Спокойной ночи!";
+        return bye[static_cast<size_t>(persona)];
+    }
     struct Goodnight { const wchar_t* pl; const wchar_t* en; };
     if (bedtime) { // Goodnight, in her style.
         static constexpr Goodnight night[]{

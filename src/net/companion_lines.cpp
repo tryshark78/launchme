@@ -3,6 +3,7 @@
 // launcher events and the roulette use shared sentences, coloured by the character's sign-off.
 // Every line is tagged like a model reply and goes through parseText.
 #include "companion_events.hpp"
+#include "../net/companion_ru.hpp"
 
 #include <algorithm>
 #include <array>
@@ -225,7 +226,39 @@ const std::array<Voice, persona_count> voices{{
      std::nullopt},
 }};
 
+// Russian lines use the same title placeholders and emotion tags as the other voices.
+constexpr std::array<Language, persona_count> russian{{
+    {{L"[excited]Привет! Как насчёт [[{A}]]?", L"[smile]С возвращением! Продолжим [[{R}]]?", L"[thinking]Игр на потом — {N}. [excited]Начнём с [[{A}]]?"},
+     {L"[excited]У меня две идеи! [[{A}]] или [[{B}]]?", L"[smile]Как настроение? Я за [[{A}]]!", L"[playful]Угадай, что я выбрала! [excited][[{A}]]!"},
+     L"[thinking]Пока нет связи. [smile]Может, заглянем в [[{A}]]?", L"[shock]Тут пока пусто! Добавь игры в настройках.", L"[sleepy]Уже поздно. Оставим [[{A}]] на завтра?", L"Ура!"},
+    {{L"[smug]Опять [[{R}]]? Попробуй хоть раз [[{A}]]!", L"[shy]Привет. Я тут нашла [[{A}]]… Вдруг понравится.", L"[angry]Ещё даже не запущено — {N}! [smug]Давай с [[{A}]]."},
+     {L"[smug]Только не говори, что снова [[{R}]]!", L"[shy]Ну… [[{A}]] или [[{B}]]? Тебе решать.", L"[angry]Хватит листать! [smile]Давай уже в [[{A}]]."},
+     L"[angry]Связь опять пропала! [smug]А вот [[{A}]] на месте.", L"[shock]Ни одной игры? Загляни в настройки!", L"[sleepy]Время видел? [[{A}]] подождёт.", L"Ну вот!"},
+    {{L"[thinking]Я тут кое-что заметила в [[{R}]]…", L"[smile]Есть идея на вечер. Посмотри [[{A}]].", L"[playful]В библиотеке притаилась [[{A}]]. Нашлась!"},
+     {L"[smile]Как тебе [[{R}]]? Расскажи, что запомнилось.", L"[thinking]У меня два кандидата — [[{A}]] и [[{B}]].", L"[playful]Пора раскрыть тайны [[{A}]]."},
+     L"[sad]Связь прервалась… Пока можно открыть [[{A}]].", L"[thinking]Здесь ещё нет игр. Добавить их можно в настройках.", L"[sleepy]Тихая ночь… [[{A}]] оставим на утро.", L""},
+    {{L"[cool]С возвращением. Продолжим [[{R}]]?", L"[cool]Мой выбор — [[{A}]].", L"[thinking]Без единого запуска — {N}. Начни с [[{A}]]."},
+     {L"[cool]Есть два варианта. [[{A}]] и [[{B}]].", L"[cool]Предлагаю [[{A}]].", L"[thinking]Что думаешь о [[{R}]]?"},
+     L"[cool]Нет соединения. Советую [[{A}]].", L"[cool]Библиотека пуста. Добавь игры в настройках.", L"[sleepy]Уже ночь. [[{A}]] никуда не денется.", L""},
+    {{L"[shy]Привет… Может, [[{A}]]?", L"[smile]Рада тебя видеть. Как там [[{R}]]?", L"[thinking]Мне приглянулась [[{A}]]…"},
+     {L"[shy]Если хочешь, заглянем в [[{A}]]…", L"[smile]Мне интересно, что ты думаешь о [[{R}]].", L"[thinking]А если попробовать [[{B}]]?"},
+     L"[shy]Ой, связь пропала… Может, пока [[{A}]]?", L"[shy]Тут пусто… Игры можно добавить в настройках.", L"[sleepy]Пожалуй, [[{A}]] может подождать до утра.", L""},
+    {{L"[smile]Привет! Во что сегодня сыграем?", L"[excited]Смотри, тут есть [[{A}]]!", L"[smile]Как прошла игра в [[{R}]]?"},
+     {L"[smile]Что тебе сегодня больше по душе — [[{A}]] или [[{B}]]?", L"[excited]А давай в [[{A}]]!", L"[smile]Расскажешь про [[{R}]]?"},
+     L"[sad]Я сейчас без связи. [smile]Но могу посоветовать [[{A}]]!", L"[smile]Давай добавим первую игру в настройках!", L"[sleepy]Хороших снов! [[{A}]] подождёт.", L"Здорово!"},
+    {{L"[smug]Сегодня я выбираю [[{A}]]!", L"[smile]Добро пожаловать! [[{R}]] ждёт.", L"[thinking]Непройденных игр хватает. Начнём с [[{A}]]."},
+     {L"[smug]Высочайше одобряю [[{A}]].", L"[smile]Выбирай — [[{A}]] или [[{B}]].", L"[playful]Ну что, [[{R}]] достойна похвалы?"},
+     L"[angry]Связь подвела. [smug]Мой совет — [[{A}]].", L"[shock]Пустая библиотека? Срочно в настройки!", L"[sleepy]Объявляю отбой. [[{A}]] — завтра.", L"Так держать!"},
+    {{L"[playful]Тс-с! [[{A}]] замышляет что-то интересное.", L"[shock]Опять [[{R}]]? Совпадение?", L"[excited]Сегодня звёзды сулят [[{A}]]!"},
+     {L"[playful]Орёл — [[{A}]], решка — [[{B}]]!", L"[thinking]А что, если открыть [[{A}]] прямо сейчас?", L"[excited]Какие чудеса творятся в [[{R}]]?"},
+     L"[shock]Сигнал похитили! [playful]Поищем его в [[{A}]]?", L"[thinking]Игры исчезли? Давай добавим их в настройках.", L"[sleepy]Даже [[{A}]] уже спит…", L"Вот это да!"},
+    {{L"[smug]За [[{A}]] уже заплачено. Пора играть!", L"[sleepy]Что там у нас? Снова [[{R}]]?", L"[thinking]Игр без запуска — {N}. Кто за всё это платил?"},
+     {L"[playful]Сегодня совет бесплатно — попробуй [[{A}]]!", L"[smug]Зачем покупать ещё? Есть [[{B}]].", L"[thinking]Ну как, [[{R}]] своих денег стоит?"},
+     L"[cool]Связи нет. Зато есть [[{A}]].", L"[shock]Пусто! Добавь игры в настройках, пока не закончились скидки.", L"[sleepy]Сон пока бесплатный. [[{A}]] оставим на завтра.", L""}
+}};
+
 const Language& language(Persona persona, bool english) {
+    if (ru::active(english)) return russian[static_cast<size_t>(persona)];
     const auto& voice = voices[static_cast<size_t>(persona)];
     return english ? voice.en : voice.pl;
 }
@@ -269,6 +302,8 @@ std::wstring fill(std::wstring line, const Picks& p) {
 
 // "45 min", "2,5 godz." / "2.5 h".
 std::wstring duration(uint32_t minutes, bool english) {
+    if (ru::active(english)) return minutes < 60 ? std::to_wstring(minutes) + L" мин" :
+        std::to_wstring(minutes / 60) + L" ч" + (minutes % 60 ? L" " + std::to_wstring(minutes % 60) + L" мин" : L"");
     if (minutes < 60) return std::to_wstring(minutes) + L" min";
     const uint32_t tenths = (minutes * 10 + 30) / 60;
     auto text = std::to_wstring(tenths / 10);
@@ -278,7 +313,7 @@ std::wstring duration(uint32_t minutes, bool english) {
 std::wstring listed(const std::vector<std::wstring>& titles, bool english, bool linked) {
     std::wstring out;
     for (size_t i = 0; i < titles.size() && i < 3; ++i) {
-        if (i) out += i + 1 == std::min<size_t>(titles.size(), 3) ? (english ? L" and " : L" i ") : L", ";
+        if (i) out += i + 1 == std::min<size_t>(titles.size(), 3) ? (ru::active(english) ? L" и " : english ? L" and " : L" i ") : L", ";
         out += linked ? L"[[" + titles[i] + L"]]" : titles[i];
     }
     return out;
@@ -291,38 +326,38 @@ std::wstring tag(Emotion emotion) {
 std::wstring signed_(std::wstring line, const Language& voice) { return voice.sign[0] ? line + L" " + voice.sign : line; }
 
 // A shared sentence for an event: {T} is its first game, {L} the list, {N} a count, {M} play time, {H} hours.
-struct Remark { Emotion emotion; const wchar_t* pl; const wchar_t* en; };
+struct Remark { Emotion emotion; const wchar_t* pl; const wchar_t* en; const wchar_t* russian; };
 Remark remark(const Event& event, uint32_t seed) {
     switch (event.kind) {
     case EventKind::launch:
-        return seed % 2 ? Remark{Emotion::excited, L"Odpalasz [[{T}]]? Powodzenia!", L"Launching [[{T}]]? Good luck!"}
-                        : Remark{Emotion::smile, L"[[{T}]], dobry wybór. Baw się dobrze!", L"[[{T}]] - good choice. Have fun!"};
+        return seed % 2 ? Remark{Emotion::excited, L"Odpalasz [[{T}]]? Powodzenia!", L"Launching [[{T}]]? Good luck!", L"Запускаешь [[{T}]]? Удачи!"}
+                        : Remark{Emotion::smile, L"[[{T}]], dobry wybór. Baw się dobrze!", L"[[{T}]] - good choice. Have fun!", L"[[{T}]] — отличный выбор. Приятной игры!"};
     case EventKind::session:
-        if (event.completed) return {Emotion::excited, L"Wszystkie osiągnięcia w [[{T}]]! Gratulacje!", L"Every achievement in [[{T}]]! Congratulations!"};
-        if (event.milestone) return {Emotion::shock, L"Już {H} godz. w [[{T}]]! Niezły wynik.", L"{H} hours in [[{T}]] already! Impressive."};
-        if (event.achievements) return {Emotion::excited, L"{M} w [[{T}]] i nowe osiągnięcia: {N}!", L"{M} of [[{T}]] and {N} new achievements!"};
-        if (event.minutes < 3) return {Emotion::thinking, L"Tylko {M} w [[{T}]]? Coś nie zagrało?", L"Only {M} of [[{T}]]? Something wrong?"};
-        return {Emotion::smile, L"{M} w [[{T}]]. I jak było?", L"{M} of [[{T}]]. How was it?"};
+        if (event.completed) return {Emotion::excited, L"Wszystkie osiągnięcia w [[{T}]]! Gratulacje!", L"Every achievement in [[{T}]]! Congratulations!", L"Все достижения в [[{T}]] открыты! Поздравляю!"};
+        if (event.milestone) return {Emotion::shock, L"Już {H} godz. w [[{T}]]! Niezły wynik.", L"{H} hours in [[{T}]] already! Impressive.", L"Уже {H} ч в [[{T}]]! Впечатляет."};
+        if (event.achievements) return {Emotion::excited, L"{M} w [[{T}]] i nowe osiągnięcia: {N}!", L"{M} of [[{T}]] and {N} new achievements!", L"{M} в [[{T}]]. Новых достижений — {N}!"};
+        if (event.minutes < 3) return {Emotion::thinking, L"Tylko {M} w [[{T}]]? Coś nie zagrało?", L"Only {M} of [[{T}]]? Something wrong?", L"Всего {M} в [[{T}]]… Что-то пошло не так?"};
+        return {Emotion::smile, L"{M} w [[{T}]]. I jak było?", L"{M} of [[{T}]]. How was it?", L"{M} в [[{T}]]. Ну как впечатления?"};
     case EventKind::added:
-        if (event.titles.empty()) return {Emotion::excited, L"Nowe gry w bibliotece: {N}!", L"New games in your library: {N}!"};
-        if (event.count <= 1) return {Emotion::excited, L"Nowa gra w bibliotece: [[{T}]]!", L"A new game in your library: [[{T}]]!"};
-        return {Emotion::excited, L"Nowe gry w bibliotece: {N}, a wśród nich [[{T}]]!", L"New games in your library: {N}, including [[{T}]]!"};
+        if (event.titles.empty()) return {Emotion::excited, L"Nowe gry w bibliotece: {N}!", L"New games in your library: {N}!", L"Новых игр в библиотеке — {N}!"};
+        if (event.count <= 1) return {Emotion::excited, L"Nowa gra w bibliotece: [[{T}]]!", L"A new game in your library: [[{T}]]!", L"В библиотеке новинка — [[{T}]]!"};
+        return {Emotion::excited, L"Nowe gry w bibliotece: {N}, a wśród nich [[{T}]]!", L"New games in your library: {N}, including [[{T}]]!", L"Новых игр — {N}! Среди них [[{T}]]."};
     case EventKind::installed:
-        if (event.titles.size() > 1) return {Emotion::smile, L"Nowe instalacje: {L}. Od czego zaczynamy?", L"Freshly installed: {L}. Where do we start?"};
-        return {Emotion::smile, L"‹Zainstalowałeś|Zainstalowałaś› [[{T}]] - to co, gramy?", L"You installed [[{T}]] - shall we play?"};
+        if (event.titles.size() > 1) return {Emotion::smile, L"Nowe instalacje: {L}. Od czego zaczynamy?", L"Freshly installed: {L}. Where do we start?", L"Установлены {L}. С чего начнём?"};
+        return {Emotion::smile, L"‹Zainstalowałeś|Zainstalowałaś› [[{T}]] - to co, gramy?", L"You installed [[{T}]] - shall we play?", L"[[{T}]] уже установлена. Сыграем?"};
     case EventKind::uninstalled:
-        if (event.titles.size() > 1) return {Emotion::sad, L"Odinstalowane: {L}... Żegnajcie.", L"Uninstalled: {L}... Farewell."};
-        return {Emotion::sad, L"‹Odinstalowałeś|Odinstalowałaś› [[{T}]]... Żegnaj, [[{T}]].", L"You uninstalled [[{T}]]... Farewell, [[{T}]]."};
+        if (event.titles.size() > 1) return {Emotion::sad, L"Odinstalowane: {L}... Żegnajcie.", L"Uninstalled: {L}... Farewell.", L"Удалены {L}. До встречи!"};
+        return {Emotion::sad, L"‹Odinstalowałeś|Odinstalowałaś› [[{T}]]... Żegnaj, [[{T}]].", L"You uninstalled [[{T}]]... Farewell, [[{T}]].", L"Прощай, [[{T}]]…"};
     case EventKind::premieres:
-        if (event.titles.size() > 1) return {Emotion::excited, L"Dziś premiery: {L}!", L"Releasing today: {L}!"};
-        return {Emotion::excited, L"Dziś premiera: [[{T}]]!", L"Releasing today: [[{T}]]!"};
+        if (event.titles.size() > 1) return {Emotion::excited, L"Dziś premiery: {L}!", L"Releasing today: {L}!", L"Сегодня выходят {L}!"};
+        return {Emotion::excited, L"Dziś premiera: [[{T}]]!", L"Releasing today: [[{T}]]!", L"Сегодня выходит [[{T}]]!"};
     case EventKind::late_night:
-        return {Emotion::sleepy, L"Już {C}... Może czas spać?", L"It's {C} already... Maybe time for bed?"};
+        return {Emotion::sleepy, L"Już {C}... Może czas spać?", L"It's {C} already... Maybe time for bed?", L"Уже {C}… Может, пора спать?"};
     case EventKind::level_up:
-        if (!event.titles.empty()) return {Emotion::excited, L"Mam dziś ochotę wskoczyć w nowy strój: {T}!", L"I feel like putting on a new outfit today: {T}!"};
-        return {Emotion::shy, L"Dobrze mi się z tobą gada... wiesz?", L"I really enjoy talking with you... you know?"};
+        if (!event.titles.empty()) return {Emotion::excited, L"Mam dziś ochotę wskoczyć w nowy strój: {T}!", L"I feel like putting on a new outfit today: {T}!", L"Сегодня примерю новый наряд — {T}!"};
+        return {Emotion::shy, L"Dobrze mi się z tobą gada... wiesz?", L"I really enjoy talking with you... you know?", L"С тобой интересно общаться!"};
     }
-    return {Emotion::smile, L"", L""};
+    return {Emotion::smile, L"", L"", L""};
 }
 } // namespace
 
@@ -344,7 +379,7 @@ std::wstring offlineAnswer(Persona persona, const Digest& library, bool english,
 
 std::wstring eventLine(Persona persona, const Event& event, bool english, uint32_t seed) {
     const auto said = remark(event, seed);
-    std::wstring line = english ? said.en : said.pl;
+    std::wstring line = ru::active(english) ? said.russian : english ? said.en : said.pl;
     const auto title = event.titles.empty() ? std::wstring{} : event.titles.front();
     const bool linked = event.kind != EventKind::level_up; // Costumes are not games.
     line = replaceAll(std::move(line), L"{T}", title);
@@ -375,6 +410,11 @@ std::wstring photoLine(Persona persona, bool english, uint32_t seed) {
         {L"[smug]Masz, fotka. [cool]Normalnie to kosztuje, ale dziś za darmo. Doceń.", L"[smug]Here, a pic. [cool]Usually that costs, but today it's free. Appreciate it."},
     }};
     (void)seed;
+    static constexpr std::array<const wchar_t*, persona_count> photos{
+        L"[excited]Смотри, какой кадр!", L"[shy]Вот фото. Только не смейся!", L"[smile]Покажу тебе кое-что…",
+        L"[cool]Фото. Как получилось?", L"[shy]Я немного смущаюсь…", L"[smile]Хочу поделиться этим снимком!",
+        L"[smug]Портрет её высочества!", L"[shock]Видишь призрака на фоне? [playful]Шучу!", L"[smug]Сегодня фото бесплатно!"};
+    if (ru::active(english)) return photos[static_cast<size_t>(persona)];
     return lines[static_cast<size_t>(persona)][english ? 1 : 0];
 }
 
@@ -415,6 +455,17 @@ std::wstring guestLine(GuestMoment moment, Look host, Persona host_persona, Look
     const size_t language = english ? 1 : 0;
     const std::wstring h = name(host), g = name(guest);
     const auto said = [&](const wchar_t* line) { return replaceAll(replaceAll(line, L"{H}", h), L"{G}", g); };
+    if (ru::active(english)) {
+        static constexpr std::array<const wchar_t*, persona_count> arrival{
+            L"[excited]Всем привет! Во что играем?", L"[smug]Ну что тут у вас?", L"[smile]Я заглянула на минутку.",
+            L"[cool]Добрый вечер.", L"[shy]Можно к вам?", L"[smile]Привет! Рада вас видеть!",
+            L"[smug]А вот и я!", L"[playful]Сюрприз! О чём болтаете?", L"[sleepy]Что интересного?"};
+        if (moment == GuestMoment::drop_in || moment == GuestMoment::called)
+            return g + L": " + arrival[static_cast<size_t>(guest_persona)] + L"\n" + h + L": [smile]Привет, " + g + L"! Присоединяйся!";
+        if (moment == GuestMoment::leave || moment == GuestMoment::dismissed)
+            return g + L": [smile]Мне пора. Увидимся!";
+        return {};
+    }
     const auto& theirs = visits[static_cast<size_t>(guest_persona)];
     switch (moment) {
     case GuestMoment::drop_in:
@@ -432,7 +483,7 @@ std::wstring rouletteLine(Persona persona, const std::wstring& title, bool engli
     static constexpr std::array<const wchar_t*, 2> pl{L"Ruletka zdecydowała: [[{T}]]!", L"Los padł na [[{T}]]! Nie ma odwołania."};
     static constexpr std::array<const wchar_t*, 2> en{L"The roulette has spoken: [[{T}]]!", L"Fate picked [[{T}]]! No take-backs."};
     const auto& voice = voices[static_cast<size_t>(persona)];
-    const auto line = replaceAll(english ? en[seed % en.size()] : pl[seed % pl.size()], L"{T}", title);
+    const auto line = replaceAll(ru::active(english) ? (seed % 2 ? L"Выпала [[{T}]]!" : L"Рулетка выбрала [[{T}]]!") : english ? en[seed % en.size()] : pl[seed % pl.size()], L"{T}", title);
     return signed_(tag(voice.deadpan.value_or(Emotion::excited)) + line, language(persona, english));
 }
 } // namespace companion

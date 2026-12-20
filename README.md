@@ -5,7 +5,7 @@
 
 A console-style game launcher for Windows 10/11, made for a gamepad: Steam, GOG, Epic, EA, Battle.net, Ubisoft,
 Amazon, Xbox, itch.io, DRM-free folders, emulators and your own programs in one library. Native C++20 (Win32, Direct2D),
-no HTML UI. English, Polish, Brazilian Portuguese, Spanish, German and French.
+no HTML UI. English, Polish, Brazilian Portuguese, Spanish, German, French and Russian.
 
 > **Linux: highly experimental (WIP)**, built from the same sources, with Proton/Wine for Windows games.
 > See [Linux](#linux-highly-experimental-wip).
@@ -39,7 +39,7 @@ no HTML UI. English, Polish, Brazilian Portuguese, Spanish, German and French.
   and others, launch options, scripts, mods (ReShade, RenoDX, OptiScaler, DLSS), saves (Ludusavi), its own soundtrack.
 - **Details**: playtime, achievements (Steam, GOG, Epic, RetroAchievements), HowLongToBeat, PCGamingWiki badges.
 - **Extras**: built-in **Soundtrack Player** (YouTube OST streaming via `yt-dlp` + offline Steam OSTs, 20-band visualizer, TV mini-player & desktop bar), downloads, install queue and game updates (Epic, GOG, Amazon, Xbox), screenshots, Notification Center, widgets, Glance news, an AI companion
-  (Gemini, Claude, Grok or Ollama), Sunshine / Apollo sync, Steam account switching, plugins
+  (Gemini, DeepSeek, Claude, Grok or Ollama), Sunshine / Apollo sync, Steam account switching, plugins
   ([SDK](docs/plugins/README.md)), Aurelia for Steam games without the Steam client ([guide](docs/AURELIA.md)).
 - **Light on the PC**: almost no drawing while a game runs; updates itself.
 
@@ -76,7 +76,10 @@ Nothing is needed to start; paste keys in **Settings → Media & data → Servic
 | [DeepL](https://www.deepl.com/pro-api) | API Free | translated game descriptions |
 
 The AI companion needs a model: a free [Gemini key](https://aistudio.google.com/apikey) (**Settings → Assistant**),
-or Claude, Grok or a local Ollama. Her pictures and her memory model (about 90 MB) are not in the download:
+DeepSeek, Claude, Grok or a local Ollama. For DeepSeek, select **Settings → Assistant → AI model → DeepSeek**,
+choose Flash (default) or V4 Pro, then enter your [DeepSeek key](https://platform.deepseek.com/api_keys)
+or set `DEEPSEEK_API_KEY`. Use **Test connection** to check the selected model.
+Her pictures and her memory model (about 90 MB) are not in the download:
 **Settings → Assistant → Download required files** fetches them from GitHub, and offers updates. All keys are stored encrypted for your Windows user (DPAPI; AES-GCM on Linux).
 A key can also come from an environment variable (e.g. `STEAMGRIDDB_API_KEY`), or from a one-line text file
 such as `%LOCALAPPDATA%\Launchme\steamgriddb_api_key.txt`, which launchme encrypts in place the first time it reads it.
