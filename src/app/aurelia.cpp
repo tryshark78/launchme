@@ -37,7 +37,7 @@ void Launcher::toggleAurelia() {
     settings_.aurelia = !settings_.aurelia;
     settings_dirty_ = true; settings_save_failed_ = false; settings_edited_ = std::chrono::steady_clock::now();
     saveSettings();
-    aurelia_setup_status_ = settings_.aurelia == aurelia_active_ ? L"" : tr(L"Wymaga ponownego uruchomienia Launchme");
+    aurelia_setup_status_ = settings_.aurelia == aurelia_active_ ? L"" : tr(L"Wymaga ponownego uruchomienia GAME STATION");
     if (settingsOpen()) buildSettingsRows();
     if (aurelia_ui_.open) aureliaRows();
     audio_.context(); InvalidateRect(hwnd_, nullptr, FALSE);
@@ -74,7 +74,7 @@ void Launcher::installAurelia() {
     if (aurelia_helper_busy_ || !aurelia_get_ || !aurelia_installer_) return;
     // Newer than the compat list: kept (never downgraded); said so.
     if (aurelia::support(aurelia_version_) == aurelia::Support::newer) {
-        aurelia_setup_status_ = tr(L"Nowsza niż sprawdzona z Launchme: ") + std::wstring(aurelia::pinned_version);
+        aurelia_setup_status_ = tr(L"Nowsza niż sprawdzona z GAME STATION: ") + std::wstring(aurelia::pinned_version);
         aureliaRows(); return;
     }
     // Changing a daemon's binary during a transfer restarts it. The new binary is used on restart.
@@ -89,7 +89,7 @@ void Launcher::installAurelia() {
             if (reply.ok) {
                 app.aurelia_installation_ = aurelia::installed(helperRoot());
                 app.aurelia_version_ = version;
-                app.aurelia_setup_status_ = aurelia::flag(reply.data, "already_current") ? tr(L"Aurelia jest aktualna") : tr(L"Aurelia jest zainstalowana. Uruchom ponownie Launchme, aby użyć tej wersji.");
+                app.aurelia_setup_status_ = aurelia::flag(reply.data, "already_current") ? tr(L"Aurelia jest aktualna") : tr(L"Aurelia jest zainstalowana. Uruchom ponownie GAME STATION, aby użyć tej wersji.");
                 // A first installation can sign in now, before restarting into the enabled backend.
 #ifndef LAUNCHME_UI_TEST
                 if (!app.aurelia_transport_ && !app.aurelia_installation_.executable.empty())

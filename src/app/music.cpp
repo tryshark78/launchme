@@ -145,7 +145,8 @@ void Launcher::initializeMusic() {
                 if (!theme || theme->empty()) continue;
                 auto cancelled = [&] { return !alive->load() || jobs->generation.load() != generation; };
                 const std::filesystem::path source(*theme);
-                auto clip = decodeFlac(source.is_absolute() ? source : localSoundFile(theme->c_str()), music_pcm_limit, cancelled);
+                auto clip = decodeFlac(source.is_absolute() ? source : localSoundFile(theme->c_str()),
+                    source.is_absolute() && sound_packs::detail::lower(source.stem().wstring()) == L"background" ? 192 * 1024 * 1024 : music_pcm_limit, cancelled);
                 if (!cancelled()) send(std::move(clip), SoundCue::music, generation, false);
             }
             MFShutdown();

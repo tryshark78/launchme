@@ -634,7 +634,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show_command) {
         std::error_code ec; companion_copy = std::filesystem::weakly_canonical(companion_copy, ec);
         const auto restored = ec ? companion::backup::Result{} : companion::backup::openCopy(companion_copy);
         if (!restored.ok || !SetEnvironmentVariableW(L"LAUNCHME_CONFIG_DIR", restored.path.c_str())) {
-            MessageBoxW(nullptr, restored.error.empty() ? tr(L"Nie można otworzyć kopii asystentki.") : restored.error.c_str(), tr(L"Launchme — kopia asystentki"), MB_ICONERROR | MB_OK);
+            MessageBoxW(nullptr, restored.error.empty() ? tr(L"Nie można otworzyć kopii asystentki.") : restored.error.c_str(), tr(L"GAME STATION — kopia asystentki"), MB_ICONERROR | MB_OK);
             return 1;
         }
     }
@@ -658,12 +658,12 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show_command) {
         wchar_t text[512]{};
         swprintf_s(text, L"%s (0x%08lX)", what, static_cast<unsigned long>(code));
         diagnostics::log("error", std::wstring_view(text));
-        MessageBoxW(nullptr, text, L"Launchme", MB_ICONERROR | MB_OK);
+        MessageBoxW(nullptr, text, L"GAME STATION", MB_ICONERROR | MB_OK);
         return 1;
     };
     app_identity::setProcess(); // Before any window: the taskbar groups and pins by it.
     if (const HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED); FAILED(com))
-        return startupFailure(tr(L"Launchme nie może wystartować. Błąd inicjalizacji COM"), com);
+        return startupFailure(tr(L"GAME STATION nie może wystartować. Błąd inicjalizacji COM"), com);
     WNDCLASSEXW wc{sizeof(wc)};
     wc.style = CS_HREDRAW | CS_VREDRAW | CS_DBLCLKS;
     wc.lpfnWndProc = windowProc;
@@ -675,16 +675,16 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show_command) {
     wc.hIconSm = static_cast<HICON>(LoadImageW(instance, MAKEINTRESOURCEW(1), IMAGE_ICON,
         GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), LR_DEFAULTCOLOR));
     wc.lpszClassName = L"LaunchmeNativeWindow";
-    if (!RegisterClassExW(&wc)) { const auto error = HRESULT_FROM_WIN32(GetLastError()); CoUninitialize(); return startupFailure(tr(L"Launchme nie może wystartować. Błąd rejestracji klasy okna"), error); }
+    if (!RegisterClassExW(&wc)) { const auto error = HRESULT_FROM_WIN32(GetLastError()); CoUninitialize(); return startupFailure(tr(L"GAME STATION nie może wystartować. Błąd rejestracji klasy okna"), error); }
     const int width = GetSystemMetrics(SM_CXSCREEN), height = GetSystemMetrics(SM_CYSCREEN);
     const int x = 0, y = 0;
-    HWND hwnd = CreateWindowExW(0, wc.lpszClassName, L"launchme", WS_POPUP | WS_SYSMENU | WS_MINIMIZEBOX,
+    HWND hwnd = CreateWindowExW(0, wc.lpszClassName, L"GAME STATION", WS_POPUP | WS_SYSMENU | WS_MINIMIZEBOX,
                                 x, y, width, height, nullptr, nullptr, instance, nullptr);
     if (!hwnd) {
         const auto error = HRESULT_FROM_WIN32(GetLastError());
         CoUninitialize();
         // Launcher::initialize logged which part failed (graphics, mostly: a missing or broken GPU driver).
-        return startupFailure(tr(L"Nie można utworzyć okna lub grafiki Launchme. Zobacz launchme.log w %LOCALAPPDATA%\\Launchme"), error);
+        return startupFailure(tr(L"Nie można utworzyć okna lub grafiki GAME STATION. Zobacz launchme.log w %LOCALAPPDATA%\\Launchme"), error);
     }
     main_window = hwnd;
     app_identity::setWindow(hwnd);
@@ -962,7 +962,7 @@ int main(int argc, char** argv) {
         std::error_code ec; companion_copy = std::filesystem::weakly_canonical(companion_copy, ec);
         const auto restored = ec ? companion::backup::Result{} : companion::backup::openCopy(companion_copy);
         if (!restored.ok || !SetEnvironmentVariableW(L"LAUNCHME_CONFIG_DIR", restored.path.wstring().c_str())) {
-            MessageBoxW(nullptr, restored.error.empty() ? tr(L"Nie można otworzyć kopii asystentki.") : restored.error.c_str(), tr(L"Launchme — kopia asystentki"), MB_ICONERROR | MB_OK);
+            MessageBoxW(nullptr, restored.error.empty() ? tr(L"Nie można otworzyć kopii asystentki.") : restored.error.c_str(), tr(L"GAME STATION — kopia asystentki"), MB_ICONERROR | MB_OK);
             return 1;
         }
     }
@@ -978,28 +978,28 @@ int main(int argc, char** argv) {
         if (!detail.empty()) text += L" (" + text_encoding::wideLenient(detail) + L")";
         diagnostics::log("error", std::wstring_view(text));
         std::fprintf(stderr, "launchme: %s\n", text_encoding::utf8Lenient(text).c_str());
-        MessageBoxW(nullptr, text.c_str(), L"Launchme", MB_ICONERROR | MB_OK);
+        MessageBoxW(nullptr, text.c_str(), L"GAME STATION", MB_ICONERROR | MB_OK);
         return 1;
     };
     // SDL's video, events and gamepads on this (the main) thread: Wayland or X11.
-    if (std::string error; !lm_window::start(error)) return startupFailure(tr(L"Nie można uruchomić Launchme. Brak ekranu (SDL video)"), error);
+    if (std::string error; !lm_window::start(error)) return startupFailure(tr(L"Nie można uruchomić GAME STATION. Brak ekranu (SDL video)"), error);
     if (const HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED); FAILED(com))
-        return startupFailure(tr(L"Launchme nie może wystartować. Błąd inicjalizacji COM"), {});
+        return startupFailure(tr(L"GAME STATION nie może wystartować. Błąd inicjalizacji COM"), {});
     WNDCLASSEXW wc{sizeof(wc)};
     wc.style = CS_HREDRAW | CS_VREDRAW | CS_DBLCLKS;
     wc.lpfnWndProc = windowProc;
     wc.hInstance = GetModuleHandleW(nullptr);
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     wc.lpszClassName = L"LaunchmeNativeWindow";
-    if (!RegisterClassExW(&wc)) { CoUninitialize(); return startupFailure(tr(L"Launchme nie może wystartować. Błąd rejestracji klasy okna"), {}); }
+    if (!RegisterClassExW(&wc)) { CoUninitialize(); return startupFailure(tr(L"GAME STATION nie może wystartować. Błąd rejestracji klasy okna"), {}); }
     const int width = GetSystemMetrics(SM_CXSCREEN), height = GetSystemMetrics(SM_CYSCREEN);
-    HWND hwnd = CreateWindowExW(0, wc.lpszClassName, L"launchme", WS_POPUP | WS_SYSMENU | WS_MINIMIZEBOX,
+    HWND hwnd = CreateWindowExW(0, wc.lpszClassName, L"GAME STATION", WS_POPUP | WS_SYSMENU | WS_MINIMIZEBOX,
                                 0, 0, width, height, nullptr, nullptr, wc.hInstance, nullptr);
     if (!hwnd) {
         const auto detail = lm_window::lastError();
         CoUninitialize();
         // Launcher::initialize logged which part failed (graphics, mostly).
-        return startupFailure(tr(L"Nie można utworzyć okna lub grafiki Launchme. Zobacz launchme.log w folderze danych"),
+        return startupFailure(tr(L"Nie można utworzyć okna lub grafiki GAME STATION. Zobacz launchme.log w folderze danych"),
                               detail);
     }
     main_window = hwnd;

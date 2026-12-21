@@ -25,9 +25,9 @@ int main() {
     if (FAILED(brand_icons::buildLogo(factory.Get(), logo.GetAddressOf())) || !logo) return 3;
     D2D1_RECT_F bounds{};
     if (FAILED(logo->GetBounds(nullptr, &bounds))) return 4;
-    // res/launchme_logo.svg: the symbol from (28, 28) to (228, 228), the wordmark's "e" ending near x = 1052.
+    // res/launchme_logo.svg: the symbol from (28, 28) to (228, 228), the wordmark ends near x = 1050.
     if (std::fabs(bounds.left - 28) > 0.5f || std::fabs(bounds.top - 28) > 0.5f || std::fabs(bounds.bottom - 228) > 0.5f ||
-        bounds.right < 1050 || bounds.right > 1054) {
+        bounds.right < 1040 || bounds.right > 1054) {
         std::cerr << "logo bounds " << bounds.left << ' ' << bounds.top << ' ' << bounds.right << ' ' << bounds.bottom << '\n';
         return 5;
     }
@@ -36,9 +36,7 @@ int main() {
         logo->FillContainsPoint(D2D1::Point2F(x, y), nullptr, D2D1_DEFAULT_FLATTENING_TOLERANCE, &inside);
         return inside != FALSE;
     };
-    // The portal: its left leg and arch filled, the doorway and the shifted threshold's step empty; the "l"'s stem
-    // filled, the counter of the "a" and the inside of the "o"-like "e" bowl empty.
-    if (!filled(50, 200) || !filled(128, 50) || !filled(100, 200) || filled(128, 128) || filled(150, 200) || !filled(298, 120) ||
-        filled(362, 157) || !filled(1010, 135) || filled(1010, 115)) return 6;
+    if (!filled(50, 200) || !filled(128, 50) || !filled(100, 200) || filled(128, 128) || filled(150, 200)) return 6;
+    if (!filled(300, 130) || filled(285, 130)) return 7;
     return 0;
 }

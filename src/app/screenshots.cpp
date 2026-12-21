@@ -541,7 +541,7 @@ void Launcher::captureScreenshot(bool manual_button) {
     if (!manual_button && !in_game && !settings_.screenshots_outside_games) return;
 
     screenshots::GameInfo game_info;
-    game_info.name = L"Launchme";
+    game_info.name = L"GAME STATION";
     if (in_game) {
         game_info.key = snapshot.target->key;
         for (const auto* list : {&installed_library_, &uninstalled_library_}) {

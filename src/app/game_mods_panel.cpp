@@ -84,7 +84,7 @@ void Launcher::modsPanelRefresh(bool scan) {
             status = tr(L"Pliki gry");
             if (!installed.version.empty()) status += L" · " + installed.version;
         } else if (installed.present) {
-            status = installed.ours ? tr(L"Zainstalowany przez Launchme") : tr(L"Zainstalowany innym narzędziem");
+            status = installed.ours ? tr(L"Zainstalowany przez GAME STATION") : tr(L"Zainstalowany innym narzędziem");
             if (!installed.version.empty()) status += L" · " + installed.version;
             if (!installed.method.empty() && mod != Mod::dlss) status += L" · " + text_encoding::wideLenient(installed.method);
             if (!installed.detail.empty()) status += L" · " + installed.detail;

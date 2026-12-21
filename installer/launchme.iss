@@ -1,4 +1,4 @@
-﻿; Launchme's Windows installer (Inno Setup 6.6 or newer), built by tools/build-installer.ps1:
+﻿; GAME STATION's Windows installer (Inno Setup 6.6 or newer), built by tools/build-installer.ps1:
 ;   ISCC /DAppVersion=<x.y.z> /DSourceDir=<cmake --install prefix> installer\launchme.iss
 ; Per user by default, no UAC: the program goes to %LOCALAPPDATA%\Programs\Launchme, a folder its own
 ; updater (src/platform/updater.hpp) can write to. "Install for all users" (or /ALLUSERS) asks for an
@@ -19,7 +19,7 @@
   #define OutputDir "..\build\installer"
 #endif
 
-#define AppName "Launchme"
+#define AppName "GAME STATION"
 #define AppExe "launchme.exe"
 ; Never change: it ties upgrades and the uninstall entry together (also in updater.hpp).
 #define AppGuid "97E152F6-543A-4A06-B825-E709B1738F2A"
@@ -30,9 +30,9 @@ AppName={#AppName}
 AppVersion={#AppVersion}
 AppVerName={#AppName} {#AppVersion}
 AppPublisher=uxandai
-AppPublisherURL=https://uxandai.github.io/launchme-website/
-AppSupportURL=https://github.com/uxandai/launchme/issues
-AppUpdatesURL=https://github.com/uxandai/launchme/releases
+AppPublisherURL=https://github.com/tryshark78/launchme
+AppSupportURL=https://github.com/tryshark78/launchme/issues
+AppUpdatesURL=https://github.com/tryshark78/launchme/releases
 AppCopyright=GPL-3.0-or-later
 VersionInfoVersion={#AppVersion}.0
 VersionInfoProductVersion={#AppVersion}
@@ -67,7 +67,7 @@ SolidCompression=yes
 OutputDir={#OutputDir}
 OutputBaseFilename=launchme-{#AppVersion}-win64-setup
 #ifdef Sign
-; tools/build-installer.ps1 -Sign defines the "launchme" sign tool for ISCC (/S).
+; tools/build-installer.ps1 -Sign defines the "GAME STATION" sign tool for ISCC (/S).
 SignTool=launchme
 SignedUninstaller=yes
 #endif
@@ -81,18 +81,18 @@ Name: "de"; MessagesFile: "compiler:Languages\German.isl"
 Name: "ru"; MessagesFile: "compiler:Languages\Russian.isl"
 
 [CustomMessages]
-en.RemoveData=Also remove your Launchme settings, accounts and caches?%n%n%1%n%nChoose No to keep them for a later install.
-pl.RemoveData=Usunąć także ustawienia, konta i pamięć podręczną Launchme?%n%n%1%n%nWybierz Nie, aby zachować je na później.
-ptbr.RemoveData=Remover também as configurações, contas e caches do Launchme?%n%n%1%n%nEscolha Não para mantê-los para uma instalação futura.
-de.RemoveData=Auch die Einstellungen, Konten und Caches von Launchme entfernen?%n%n%1%n%nWähle Nein, um sie für eine spätere Installation zu behalten.
-ru.RemoveData=Удалить также настройки, учётные записи и кэш Launchme?%n%n%1%n%nВыберите «Нет», чтобы сохранить их для следующей установки.
-es.RemoveData=¿Eliminar también la configuración, las cuentas y la caché de Launchme?%n%n%1%n%nElige No para conservarlas para una instalación posterior.
-en.CloseLaunchme=Launchme is running. Close it, then choose OK to continue.
-pl.CloseLaunchme=Launchme jest uruchomiony. Zamknij go, a potem wybierz OK.
-ptbr.CloseLaunchme=O Launchme está em execução. Feche-o e escolha OK para continuar.
-de.CloseLaunchme=Launchme läuft gerade. Schließe es und wähle dann OK, um fortzufahren.
-ru.CloseLaunchme=Launchme запущен. Закройте его, затем нажмите OK, чтобы продолжить.
-es.CloseLaunchme=Launchme se está ejecutando. Ciérralo y elige Aceptar para continuar.
+en.RemoveData=Also remove your GAME STATION settings, accounts and caches?%n%n%1%n%nChoose No to keep them for a later install.
+pl.RemoveData=Usunąć także ustawienia, konta i pamięć podręczną GAME STATION?%n%n%1%n%nWybierz Nie, aby zachować je na później.
+ptbr.RemoveData=Remover também as configurações, contas e caches do GAME STATION?%n%n%1%n%nEscolha Não para mantê-los para uma instalação futura.
+de.RemoveData=Auch die Einstellungen, Konten und Caches von GAME STATION entfernen?%n%n%1%n%nWähle Nein, um sie für eine spätere Installation zu behalten.
+ru.RemoveData=Удалить также настройки, учётные записи и кэш GAME STATION?%n%n%1%n%nВыберите «Нет», чтобы сохранить их для следующей установки.
+es.RemoveData=¿Eliminar también la configuración, las cuentas y la caché de GAME STATION?%n%n%1%n%nElige No para conservarlas para una instalación posterior.
+en.CloseLaunchme=GAME STATION is running. Close it, then choose OK to continue.
+pl.CloseLaunchme=GAME STATION jest uruchomiony. Zamknij go, a potem wybierz OK.
+ptbr.CloseLaunchme=O GAME STATION está em execução. Feche-o e escolha OK para continuar.
+de.CloseLaunchme=GAME STATION läuft gerade. Schließe es und wähle dann OK, um fortzufahren.
+ru.CloseLaunchme=GAME STATION запущен. Закройте его, затем нажмите OK, чтобы продолжить.
+es.CloseLaunchme=GAME STATION se está ejecutando. Ciérralo y elige Aceptar para continuar.
 en.EnableSteamCef=Enable Steam live sync (creates .cef-enable-remote-debugging in Steam folder)
 pl.EnableSteamCef=Włącz synchronizację na żywo ze Steam (tworzy .cef-enable-remote-debugging w folderze Steam)
 ptbr.EnableSteamCef=Ativar sincronização ao vivo com o Steam (cria .cef-enable-remote-debugging na pasta do Steam)

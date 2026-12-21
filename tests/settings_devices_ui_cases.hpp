@@ -215,6 +215,7 @@ int LauncherUiTest::settingsDevices(HWND window) {
     if (!app.audio_.ui_.on || !app.audio_.ui_.moves || std::abs(app.audio_.ui_.volume - 1.0f) > 0.001f) return 3251;
     select(find(Id::ui_muted)); app.settingsActivate();
     if (!app.settings_.ui_muted || app.audio_.ui_.on || app.settings_rows_[static_cast<size_t>(find(Id::ui_volume))].value != L"100%") return 3252;
+    if (find(Id::ui_pack_import) < 0) return 3269;
     if (!capture(L"settings-sounds.png")) return 3253;
     select(find(Id::ui_muted)); app.settingsActivate();
     select(find(Id::ui_volume)); app.settingsSetLevel(0.5f);

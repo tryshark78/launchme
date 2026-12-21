@@ -203,7 +203,7 @@ void Launcher::companionAssetsDownload() {
             state.status = result == R::ok ? std::wstring(tr(L"Pliki asystentki są pobrane."))
                          : result == R::network ? std::wstring(tr(L"Nie udało się pobrać plików asystentki. Sprawdź połączenie i spróbuj ponownie."))
                          : result == R::invalid ? std::wstring(tr(L"Pobrany plik asystentki jest uszkodzony. Spróbuj ponownie."))
-                         : result == R::storage ? std::wstring(tr(L"Nie udało się zapisać plików asystentki. Uruchom ponownie Launchme i spróbuj jeszcze raz."))
+                         : result == R::storage ? std::wstring(tr(L"Nie udało się zapisać plików asystentki. Uruchom ponownie GAME STATION i spróbuj jeszcze raz."))
                                                 : std::wstring{};
             if (ready && state.enable_after && !app.settings_.companion) {
                 state.enable_after = false;

@@ -16,11 +16,11 @@ BEGIN
     BEGIN
         BLOCK "041504B0"
         BEGIN
-            VALUE "FileDescription", "Launchme"
+            VALUE "FileDescription", "GAME STATION"
             VALUE "FileVersion", "@PROJECT_VERSION@"
             VALUE "InternalName", "launchme"
             VALUE "OriginalFilename", "launchme.exe"
-            VALUE "ProductName", "Launchme"
+            VALUE "ProductName", "GAME STATION"
             VALUE "ProductVersion", "@PROJECT_VERSION@"
         END
     END

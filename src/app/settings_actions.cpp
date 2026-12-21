@@ -5,6 +5,7 @@
 #include "../platform/flac.hpp"
 #include "../platform/music_themes.hpp"
 #include "../platform/sound_cues.hpp"
+#include "../platform/sound_packs.hpp"
 #include "../platform/text_encoding.hpp"
 
 #include <algorithm>
@@ -106,12 +107,15 @@ void Launcher::settingsChoose(const Row& row) {
         requestMusic();
     }
     else if (row.id == Id::ui_sound) { // Zestaw dźwięków: heard once it is read (Brak: silence).
+        const auto previous = settings_.ui_sound_pack;
         const int builtin = static_cast<int>(ui_sounds.size());
         if (settings_state_.choice < builtin) { settings_.ui_sound = std::max(0, settings_state_.choice); settings_.ui_sound_pack.clear(); }
         else if (static_cast<size_t>(settings_state_.choice - builtin) < ui_sound_packs_.size()) {
             settings_.ui_sound_pack = ui_sound_packs_[static_cast<size_t>(settings_state_.choice - builtin)];
             settings_.ui_sound = 0; // Under it: the built-in set, if its folder goes away.
         }
+        if (sound_packs::selectMusic(sound_packs::root(userConfigDirectory()), previous, settings_.ui_sound_pack, settings_.music_path))
+            requestMusic();
         applyUiSounds();
         requestSound(SoundCue::navigation, settings_.ui_sound, true);
         requestSound(SoundCue::toast, settings_.toast_sound, false);
@@ -504,18 +508,18 @@ void Launcher::sunshineSyncLauncherShortcut(bool add) {
     const std::string pass = text_encoding::utf8Lenient(userSecret(L"SUNSHINE_PASSWORD", L"sunshine_password.txt"));
     if (user.empty() || pass.empty()) {
         if (add) {
-            sunshine_status_ = tr(L"Uzupełnij użytkownika i hasło Sunshine / Apollo, aby dodać skrót Launchme.");
+            sunshine_status_ = tr(L"Uzupełnij użytkownika i hasło Sunshine / Apollo, aby dodać skrót GAME STATION.");
             showNotification(NotificationKind::error, L"Sunshine / Apollo", sunshine_status_);
         }
         return;
     }
     const auto exe = currentLauncherExe();
     std::vector<sunshine::AppEntry> desired;
-    std::set<std::wstring> managed{L"Launchme"};
+    std::set<std::wstring> managed{L"Launchme", L"GAME STATION"};
     if (add && !exe.empty()) {
         sunshine::AppEntry entry;
         entry.id = "launchme:tv";
-        entry.name = L"Launchme";
+        entry.name = L"GAME STATION";
         entry.cmd = L"\"" + exe.wstring() + L"\"";
         entry.working_dir = exe.parent_path().wstring();
         desired.push_back(std::move(entry));
@@ -557,7 +561,7 @@ void Launcher::sunshineSyncLauncherShortcut(bool add) {
                 self.sunshine_status_ = text_encoding::wideLenient(err);
                 self.showNotification(NotificationKind::error, kind, self.sunshine_status_);
             } else {
-                self.sunshine_status_ = kind + L": " + std::wstring(add ? tr(L"dodano skrót Launchme.") : tr(L"usunięto skrót Launchme."));
+                self.sunshine_status_ = kind + L": " + std::wstring(add ? tr(L"dodano skrót GAME STATION.") : tr(L"usunięto skrót GAME STATION."));
                 self.showNotification(NotificationKind::download, kind, self.sunshine_status_);
             }
             if (self.settingsOpen()) self.buildSettingsRows();

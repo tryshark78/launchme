@@ -36,7 +36,7 @@ void Renderer::drawWhatsNew() {
         target_->DrawRoundedRectangle(D2D1::RoundedRect(box(p), 22, 22), solid_.Get(), 1.0f);
     }
     // Standard modal heading matching the other TV dialogs.
-    const std::wstring title = state.title.empty() ? std::wstring(tr(L"Co nowego w Launchme ")) + state.version : state.title;
+    const std::wstring title = state.title.empty() ? std::wstring(tr(L"Co nowego w GAME STATION ")) + state.version : state.title;
     const std::wstring subtitle = state.title.empty() ? std::wstring(tr(L"Zaktualizowano. Zmiany w tej wersji:")) : state.subtitle;
     textLine(title, p.left + 44, p.top + 56, p.right - p.left - 88, settings_heading_font_.Get(), palette::text());
     textLine(subtitle, p.left + 44, p.top + 96, p.right - p.left - 88, settings_body_font_.Get(), palette::muted());

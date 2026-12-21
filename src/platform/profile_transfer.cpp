@@ -394,11 +394,11 @@ std::optional<Manifest> inspect(const std::filesystem::path& file, std::wstring&
     const auto text = zip.read("manifest.json", 1024 * 1024);
     const auto parsed = text ? json::parse(*text) : std::nullopt;
     if (!parsed || parsed->type != json::Value::Type::object || parsed->get("app") == nullptr || parsed->get("app")->stringOr() != "launchme") {
-        error = tr(L"To nie jest kopia Launchme (brakuje manifest.json)."); return std::nullopt;
+        error = tr(L"To nie jest kopia GAME STATION (brakuje manifest.json)."); return std::nullopt;
     }
     Manifest manifest;
     manifest.format = static_cast<uint32_t>(parsed->get("format") ? parsed->get("format")->numeric : 0);
-    if (manifest.format != format_version) { error = tr(L"Kopia pochodzi z nowszej wersji Launchme. Najpierw zaktualizuj program."); return std::nullopt; }
+    if (manifest.format != format_version) { error = tr(L"Kopia pochodzi z nowszej wersji GAME STATION. Najpierw zaktualizuj program."); return std::nullopt; }
     if (const auto* value = parsed->get("app_version")) manifest.app_version = value->stringOr();
     if (const auto* value = parsed->get("system")) manifest.system = value->stringOr();
     if (const auto* value = parsed->get("created")) manifest.created = value->stringOr();

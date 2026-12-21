@@ -45,6 +45,19 @@ int main() {
     if (!sound_packs::find(sounds, L"Retro") || sound_packs::find(sounds, L"Broken") || sound_packs::find(sounds, L"..") ||
         sound_packs::find(sounds, L"Retro\\..\\minimal") || sound_packs::find(sounds, L"") || sound_packs::find(sounds, L"Missing")) return 7;
 
+    const auto source = base / L"Bundle";
+    if (!touch(source / L"focus.wav") || !touch(source / L"background.mp3") || !touch(source / L"other.exe")) return 21;
+    auto installed = sound_packs::install(source, sounds);
+    if (!installed || installed->file(Cue::background) != sounds / L"Bundle" / L"background.mp3" ||
+        fs::exists(installed->folder / L"other.exe") || sound_packs::install(source, sounds)) return 22;
+    if (sound_packs::install(sounds / L"Broken", sounds)) return 23;
+
+    fs::path track;
+    if (!sound_packs::selectMusic(sounds, {}, L"Bundle", track) || track != installed->file(Cue::background)) return 24;
+    if (!sound_packs::selectMusic(sounds, L"Bundle", {}, track) || !track.empty()) return 25;
+    track = base / "manual.mp3";
+    if (sound_packs::selectMusic(sounds, L"Bundle", L"Retro", track)) return 26;
+
     // prepare(): the folder and one README with the tree; an edited README is kept.
     const auto fresh = sound_packs::root(base / L"other");
     if (!sound_packs::prepare(fresh) || !fs::is_regular_file(fresh / L"README.txt")) return 8;

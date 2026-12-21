@@ -278,7 +278,7 @@ void Launcher::tourView(TourView& view) const {
     Target target = Target::none;
     switch (step) {
     case Step::welcome:
-        view.title = tr(L"Witaj w Launchme");
+        view.title = tr(L"Witaj w GAME STATION");
         how = tr(L"Krótki przewodnik po ekranie głównym: panele po bokach, pasek na dole, menu gry i wybór układu. Uruchomisz go ponownie w Ustawieniach → System.");
         break;
     case Step::categories:

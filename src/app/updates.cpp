@@ -77,7 +77,7 @@ bool Launcher::restartForImport() {
     const auto exe = image ? *image : system_info::executablePath();
 #endif
     if (!restart(exe)) {
-        showNotification(NotificationKind::error, tr(L"Nie można uruchomić ponownie"), tr(L"Zamknij i uruchom Launchme samodzielnie: import wczyta się przy starcie."));
+        showNotification(NotificationKind::error, tr(L"Nie można uruchomić ponownie"), tr(L"Zamknij i uruchom GAME STATION samodzielnie: import wczyta się przy starcie."));
         return false;
     }
     diagnostics::log("info", L"Restarting to apply an import");
@@ -178,7 +178,7 @@ void Launcher::updateFound(uint32_t generation, std::optional<updater::Release> 
             update_.files.clear();
             update_.phase = Phase::idle;
             if (manual || (update_.announced != version && version != settings_.update_skipped))
-                showNotification(NotificationKind::launch, tr(L"Dostępna aktualizacja: Launchme ") + version,
+                showNotification(NotificationKind::launch, tr(L"Dostępna aktualizacja: GAME STATION ") + version,
                                  tr(L"Wersja lokalna. Aby zachować zmiany, połącz kod źródłowy i zbuduj ponownie."));
             update_.announced = version;
             if (settingsOpen()) buildSettingsRows();
@@ -189,12 +189,12 @@ void Launcher::updateFound(uint32_t generation, std::optional<updater::Release> 
         update_.available = std::move(release);
         if (update_.announced != version && (manual || version != settings_.update_skipped)) {
             update_.announced = version;
-            showNotification(NotificationKind::download, tr(L"Dostępna aktualizacja: Launchme ") + version,
+            showNotification(NotificationKind::download, tr(L"Dostępna aktualizacja: GAME STATION ") + version,
                              desktop_mode_ ? tr(L"Czeka w Ustawienia → System (albo ikona na górnym pasku)") : tr(L"Czeka w Ustawienia → System → Aktualizacje"), 0, {NoticeTarget::Action::updates});
         }
     } else {
         update_.available.reset();
-        if (manual) showNotification(NotificationKind::launch, tr(L"Masz najnowszą wersję"), L"Launchme " + app_version_);
+        if (manual) showNotification(NotificationKind::launch, tr(L"Masz najnowszą wersję"), L"GAME STATION " + app_version_);
     }
     if (settingsOpen()) buildSettingsRows();
     InvalidateRect(hwnd_, nullptr, FALSE);
@@ -265,14 +265,14 @@ void Launcher::startUpdate() {
             last = now;
             post([generation, done](Launcher& launcher) { launcher.updateProgress(generation, done); });
         };
-        if (ec || !std::filesystem::is_directory(folder, ec)) error = tr(L"Brak zapisu w folderze Launchme: ") + app.wstring();
+        if (ec || !std::filesystem::is_directory(folder, ec)) error = tr(L"Brak zapisu w folderze GAME STATION: ") + app.wstring();
         else if (!(download ? download(release, part, progress) :
                    httpDownload(release.package_url, part, release.package_size, [alive] { return !alive->load(); }, progress, updater::allowedDownload) == DownloadError::none))
             error = tr(L"Nie udało się pobrać paczki z GitHuba.");
         else if (updater::sha256File(part) != release.sha256) { error = tr(L"Pobrana paczka jest uszkodzona (inna suma SHA-256)."); DeleteFileW(part.wstring().c_str()); }
         else if (machine) {
             if (MoveFileExW(part.wstring().c_str(), zip.wstring().c_str(), MOVEFILE_REPLACE_EXISTING)) files = {zip}; // Run by installUpdate.
-            else error = tr(L"Brak zapisu w folderze Launchme: ") + folder.wstring();
+            else error = tr(L"Brak zapisu w folderze GAME STATION: ") + folder.wstring();
         } else {
             MoveFileExW(part.wstring().c_str(), zip.wstring().c_str(), MOVEFILE_REPLACE_EXISTING);
             std::wstring detail;
@@ -377,7 +377,7 @@ void Launcher::installUpdate() {
 std::tuple<std::wstring, std::wstring, std::wstring> Launcher::updateRow() const {
     using Phase = UpdateState::Phase;
     const bool available = updateAvailable();
-    std::wstring title = available ? tr(L"Dostępna aktualizacja: Launchme ") + update_.available->version : L"Launchme " + app_version_;
+    std::wstring title = available ? tr(L"Dostępna aktualizacja: GAME STATION ") + update_.available->version : L"GAME STATION " + app_version_;
     std::wstring help, button;
     switch (update_.phase) {
     case Phase::checking: help = tr(L"Sprawdzanie GitHuba…"); button = tr(L"Sprawdzanie…"); break;
@@ -389,7 +389,7 @@ std::tuple<std::wstring, std::wstring, std::wstring> Launcher::updateRow() const
         break;
     }
     case Phase::installing: help = tr(L"Instalowanie i ponowne uruchamianie…"); button = tr(L"Instalowanie…"); break;
-    case Phase::ready: help = tr(L"Gotowa do instalacji. Launchme uruchomi się ponownie."); button = tr(L"Aktualizuj"); break;
+    case Phase::ready: help = tr(L"Gotowa do instalacji. GAME STATION uruchomi się ponownie."); button = tr(L"Aktualizuj"); break;
     case Phase::failed:
         help = update_.error;
         button = available ? tr(L"Spróbuj ponownie") : tr(L"Sprawdź teraz");
@@ -397,7 +397,7 @@ std::tuple<std::wstring, std::wstring, std::wstring> Launcher::updateRow() const
     case Phase::idle:
         if (available) {
             help = update_.system ? tr(L"Pobierze instalator z GitHuba, sprawdzi go i poprosi o zgodę administratora (instalacja dla wszystkich użytkowników).")
-                                  : tr(L"Pobierze paczkę z GitHuba, sprawdzi ją i uruchomi Launchme ponownie. Zmiany zobaczysz po aktualizacji.");
+                                  : tr(L"Pobierze paczkę z GitHuba, sprawdzi ją i uruchomi GAME STATION ponownie. Zmiany zobaczysz po aktualizacji.");
             button = tr(L"Aktualizuj");
         } else {
             help = tr(L"Sprawdza, czy na GitHubie jest nowsza wersja.");

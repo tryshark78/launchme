@@ -260,7 +260,7 @@ void Launcher::emulationSettingsRows() {
     add({Id::emulation_rom_art, Control::toggle, tr(L"Grafiki emulacji dopasowane po ROM-ie"),
         tr(L"Okładki i logo z ES-DE i ScreenScraper przed SteamGridDB (szukającym po tytule)."), {}, settings_.emulation_rom_art});
     add({Id::emulation_launch_intro, Control::toggle, tr(L"Intro startowe emulacji"),
-        tr(L"Przy uruchomieniu gry z emulatora odtwarza wideo startowe konsoli z dźwiękiem na wierzchu, zamiast animacji Launchme. Pominięcie: Esc, Enter, Spacja lub A/B/X/Y."),
+        tr(L"Przy uruchomieniu gry z emulatora odtwarza wideo startowe konsoli z dźwiękiem na wierzchu, zamiast animacji GAME STATION. Pominięcie: Esc, Enter, Spacja lub A/B/X/Y."),
         {}, settings_.emulation_launch_intro});
     add({Id::emulation_intros_folder, Control::action, tr(L"Folder intr startowych emulacji"),
         tr(L"Wrzuć własne pliki .mp4 nazwane według konsoli (np. switch.mp4, ps2.mp4, wiiu.mp4). W folderze znajdziesz instrukcję HOW_TO_ADD_INTROS.txt."),
@@ -279,7 +279,7 @@ void Launcher::emulationSettingsRows() {
         std::wstring bios_desc = bios_scanning_
             ? std::wstring(tr(L"Skanowanie folderów BIOS (MD5)…"))
             : (tr(L"Gotowe systemy z wymaganym BIOS-em: ") + std::to_wstring(systems_ready) + L" / " + std::to_wstring(systems_total) +
-               L" · " + tr(L"Launchme tylko sprawdza lokalne pliki, nigdy ich nie pobiera."));
+               L" · " + tr(L"GAME STATION tylko sprawdza lokalne pliki, nigdy ich nie pobiera."));
         add({Id::emulation_bios_rescan, Control::action, tr(L"Weryfikacja BIOS"), std::move(bios_desc), tr(L"Sprawdź")});
     }
     if (!emulation_setup_) {

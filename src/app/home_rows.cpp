@@ -353,7 +353,7 @@ void Launcher::homeRowSettingsRows(const std::string& id, const std::function<vo
             key({Id::home_row_delete, Control::action, tr(L"Usuń kolekcję"), tr(L"Gry zostają w bibliotece; znika tylko kolekcja."), tr(L"Usuń")});
         } else {
             key({Id::home_row_reset, Control::action, tr(L"Przywróć przypisania Steam"),
-                 tr(L"Cofa zmiany zrobione w Launchme: dodane i usunięte gry, nazwę."), home_row_confirm_ == id ? tr(L"Potwierdź") : tr(L"Przywróć")});
+                 tr(L"Cofa zmiany zrobione w GAME STATION: dodane i usunięte gry, nazwę."), home_row_confirm_ == id ? tr(L"Potwierdź") : tr(L"Przywróć")});
         }
     }
 }

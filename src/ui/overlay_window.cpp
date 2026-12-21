@@ -21,7 +21,7 @@ bool OverlayWindow::create(bool passive, Dispatch dispatch) {
     type.hCursor = LoadCursorW(nullptr, IDC_ARROW); type.lpszClassName = L"LaunchmeGameOverlay";
     if (!RegisterClassW(&type) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) return false;
     window_ = CreateWindowExW(WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_TOPMOST |
-        (passive ? WS_EX_NOACTIVATE | WS_EX_TRANSPARENT : 0), type.lpszClassName, L"Launchme Guide",
+        (passive ? WS_EX_NOACTIVATE | WS_EX_TRANSPARENT : 0), type.lpszClassName, L"GAME STATION Guide",
         WS_POPUP, 0, 0, 1, 1, nullptr, nullptr, type.hInstance, this);
     if (window_ && renderer_.initialize(window_, true)) return true;
     if (window_) DestroyWindow(window_);

@@ -424,6 +424,32 @@ bool Launcher::settingsExtraActivate(const Row& row) {
             audio_.context();
         return true;
     }
+    if (row.id == Id::ui_pack_import) {
+        file_browser::Request request;
+        request.mode = file_browser::Mode::folder;
+        request.title = tr(L"Importuj zestaw");
+        request.native = [this] {
+            return pickPath(hwnd_, true, tr(L"Importuj zestaw"), {}, {}, false, {});
+        };
+        openFileBrowser(std::move(request), [this](const std::filesystem::path& picked) {
+            if (!settingsOpen() || picked.empty()) return;
+            const auto pack = sound_packs::install(picked, sound_packs::root(userConfigDirectory()));
+            if (!pack) {
+                showNotification(NotificationKind::error, tr(L"Importuj zestaw"),
+                                 tr(L"Sprawdź plik focus i nazwę folderu. Zestawy nie są nadpisywane."));
+                return;
+            }
+            if (sound_packs::selectMusic(sound_packs::root(userConfigDirectory()), settings_.ui_sound_pack, pack->name, settings_.music_path))
+                requestMusic();
+            settings_.ui_sound_pack = pack->name;
+            settings_.ui_sound = 0;
+            applyUiSounds();
+            requestSound(SoundCue::navigation, settings_.ui_sound, true);
+            requestSound(SoundCue::toast, settings_.toast_sound, false);
+            settingsChanged();
+        });
+        return true;
+    }
     if (row.id == Id::ui_sound_packs) { // How a set's folder looks; its button opens <config>/sounds (made with a README).
         const auto sounds = sound_packs::root(userConfigDirectory());
         sound_packs::prepare(sounds);

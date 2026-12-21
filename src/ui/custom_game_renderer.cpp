@@ -131,7 +131,7 @@ void Renderer::drawCustomGameEditor() {
     const std::array<const wchar_t*, field_count> labels{
         tr(L"Tytuł"), tr(L"Plik"), tr(L"Opcje uruchamiania"), tr(L"Folder roboczy"),
         L"WINEDLLOVERRIDES", tr(L"Opcje Protona i Wine (jak w Steamie)"), tr(L"Platforma"),
-        tr(L"Przed uruchomieniem gry (Launchme czeka, aż skończy)"), tr(L"Po uruchomieniu gry"), tr(L"Po wyjściu z gry"),
+        tr(L"Przed uruchomieniem gry (GAME STATION czeka, aż skończy)"), tr(L"Po uruchomieniu gry"), tr(L"Po wyjściu z gry"),
         tr(L"Tytuł"), tr(L"Opis"), tr(L"Developer"), tr(L"Wydawca"), tr(L"Premiera"), tr(L"Gatunek"), tr(L"Czas gry"),
         tr(L"Szukaj na YouTube")};
     for (int index = 0; index < field_count; ++index) {

@@ -147,9 +147,9 @@ void Launcher::pcSettingsRows() {
             // Aurelia instead of the Steam client: the library comes from it too (after a restart, as the
             // library worker starts once), and every game installs, updates and starts through it.
             std::wstring replaces = tr(L"Konto, posiadane i zainstalowane gry, kolekcje, ukryte i czas gry z Aurelii; instalacja, aktualizacje i uruchamianie bez klienta Steam. Wyjątki ustawisz przy grze.");
-            replaces += L"\n" + std::wstring(tr(L"Gry z Family Sharing na Windows wymagają klienta Steam. Biblioteka przełącza się po ponownym uruchomieniu Launchme."));
+            replaces += L"\n" + std::wstring(tr(L"Gry z Family Sharing na Windows wymagają klienta Steam. Biblioteka przełącza się po ponownym uruchomieniu GAME STATION."));
             if (settings_.aurelia && settings_.aurelia_default != aurelia_library_source_ && aurelia_steam_client_)
-                replaces += L"\n" + std::wstring(tr(L"Wymaga ponownego uruchomienia Launchme"));
+                replaces += L"\n" + std::wstring(tr(L"Wymaga ponownego uruchomienia GAME STATION"));
             Row managed{Id::aurelia_default, Control::toggle, tr(L"Aurelia jako zamiennik Steam"), std::move(replaces), {}, settings_.aurelia_default};
             managed.lines = 4;
             managed.locked = !settings_.aurelia; add(std::move(managed));
@@ -190,7 +190,7 @@ void Launcher::pcSettingsRows() {
         if (is_gog) {
             // Comet: the games' Galaxy features with this account, without the Galaxy client.
             Row comet{Id::gog_comet, Control::toggle, tr(L"Osiągnięcia bez Galaxy"),
-                tr(L"Gra GOG uruchomiona z Launchme dostaje Comet (otwarty zamiennik usługi GOG Galaxy) z połączonym kontem: osiągnięcia, statystyki i rankingi trafiają na konto GOG. Pobierany raz, około 14 MB. Gdy Galaxy działa, odpowiada samo."),
+                tr(L"Gra GOG uruchomiona z GAME STATION dostaje Comet (otwarty zamiennik usługi GOG Galaxy) z połączonym kontem: osiągnięcia, statystyki i rankingi trafiają na konto GOG. Pobierany raz, około 14 MB. Gdy Galaxy działa, odpowiada samo."),
                 {}, settings_.gog_comet};
             comet.lines = 3;
             add(std::move(comet));
@@ -290,7 +290,7 @@ void Launcher::pcSettingsRows() {
         add({Id::pc_connect, Control::action, tr(L"Konto"), xbox_account::statusText(state), busy ? tr(L"Anuluj") : connected ? tr(L"Zmień konto") : tr(L"Połącz")});
         const auto sync = syncedAt(state.synced_at);
         add({connected ? Id::xbox_refresh : Id::pc_refresh, Control::action, tr(L"Biblioteka"), library(source) + (sync.empty() ? L"" : L" · " + sync), tr(L"Odśwież")});
-        Row own{Id::xbox_own_install, Control::toggle, tr(L"Instalacja przez Launchme (eksperymentalne)"),
+        Row own{Id::xbox_own_install, Control::toggle, tr(L"Instalacja przez GAME STATION (eksperymentalne)"),
             tr(L"Gry GDK pobiera pomocnik Xodus do wybranego folderu, bez aplikacji Xbox. Gra może nie wystartować bez usług Gaming Services."),
             {}, settings_.xbox_own_install};
         own.locked = !connected; add(std::move(own));

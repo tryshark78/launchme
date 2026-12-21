@@ -92,7 +92,7 @@ void Renderer::drawFriendsPage(float progress) {
         textLine(chat ? tr(L"Wybierz znajomego, aby porozmawiać") : tr(L"Wybierz znajomego, aby otworzyć czat w kliencie Steam"),
                  list + 40, h * 0.45f, w - list - 80, desktop_title_font_ ? desktop_title_font_.Get() : category_font_.Get(), palette::muted(0.9f * progress),
                  DWRITE_TEXT_ALIGNMENT_CENTER);
-        if (!chat) textLine(tr(L"Czat w Launchme działa z Aurelią: Ustawienia → Biblioteka → Steam."), list + 40, h * 0.45f + 36, w - list - 80,
+        if (!chat) textLine(tr(L"Czat w GAME STATION działa z Aurelią: Ustawienia → Biblioteka → Steam."), list + 40, h * 0.45f + 36, w - list - 80,
                             friend_status_font_.Get(), palette::muted(0.6f * progress), DWRITE_TEXT_ALIGNMENT_CENTER);
     }
     target_->PopAxisAlignedClip();

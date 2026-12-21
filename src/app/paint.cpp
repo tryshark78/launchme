@@ -570,7 +570,7 @@ void Launcher::paint(bool overlay) {
         }
         if (blocking_games_.size() > 4) names += L" (+" + std::to_wstring(blocking_games_.size() - 4) + L")";
         const std::wstring reason = blocked_action_ == BlockedAction::update
-            ? std::wstring(tr(L"Aktualizacja uruchomi Launchme ponownie."))
+            ? std::wstring(tr(L"Aktualizacja uruchomi GAME STATION ponownie."))
             : std::wstring(tr(L"Steam uruchomi się ponownie."));
         context.prompt_body = std::wstring(tr(L"Wykryte w tle: ")) + names + L"\n" + reason;
         const bool many = blocking_games_.size() > 1;

@@ -83,7 +83,7 @@ bool Launcher::applyAutostart(bool enabled) {
     const auto staged = folder / ".launchme.desktop.new";
     {
         std::ofstream out(staged, std::ios::binary | std::ios::trunc);
-        out << "[Desktop Entry]\nType=Application\nName=launchme\nComment=Console-style game launcher\n"
+        out << "[Desktop Entry]\nType=Application\nName=GAME STATION\nComment=Console-style game launcher\n"
             << "Exec=" << exec << "\nIcon=io.github.uxandai.launchme\nTerminal=false\nCategories=Game;\n"
             << "X-GNOME-Autostart-enabled=true\n";
         if (!out.flush()) { out.close(); std::filesystem::remove(staged, error); return false; }

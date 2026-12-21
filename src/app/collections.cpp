@@ -344,7 +344,7 @@ void Launcher::rebuildCollectionDialog() {
         if (ui.collection.empty() && ui.name_return != Page::rules) {
             add(tr(L"Kolekcja Steam"), "@type-steam", tr(L"Działa offline; synchronizuje po połączeniu."), true, ui.steam_collection && !ui.smart_collection);
             ui.rows.back().radio = true;
-            add(tr(L"Własna kolekcja"), "@type-local", tr(L"Tylko w Launchme"), true, !ui.steam_collection && !ui.smart_collection);
+            add(tr(L"Własna kolekcja"), "@type-local", tr(L"Tylko w GAME STATION"), true, !ui.steam_collection && !ui.smart_collection);
             ui.rows.back().radio = true;
             if (ui.name_return != Page::membership && ui.more_games.empty()) {
                 add(tr(L"Kolekcja dynamiczna"), "@type-smart", tr(L"Gry dobierane regułami, np. tytuł zawiera „tekken”"), true, ui.smart_collection);

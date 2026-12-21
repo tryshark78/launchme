@@ -302,7 +302,7 @@ void Renderer::drawDesktopCustomEditor() {
     const std::array<const wchar_t*, custom_game_ui::field_count> labels{
         trKey(L"Tytuł"), trKey(L"Plik"), trKey(L"Opcje uruchamiania"), trKey(L"Folder roboczy"),
         L"WINEDLLOVERRIDES", trKey(L"Opcje Protona i Wine (jak w Steamie)"), trKey(L"Platforma"),
-        trKey(L"Przed uruchomieniem gry (Launchme czeka, aż skończy)"), trKey(L"Po uruchomieniu gry"), trKey(L"Po wyjściu z gry"),
+        trKey(L"Przed uruchomieniem gry (GAME STATION czeka, aż skończy)"), trKey(L"Po uruchomieniu gry"), trKey(L"Po wyjściu z gry"),
         trKey(L"Tytuł"), trKey(L"Opis"), trKey(L"Developer"), trKey(L"Wydawca"), trKey(L"Premiera"), trKey(L"Gatunek"), trKey(L"Czas gry"),
         trKey(L"Szukaj na YouTube")};
     const int focused_field = custom_game_ui::field(ui.focus);
@@ -1115,7 +1115,7 @@ void Renderer::drawDesktopWhatsNew() {
     D2D1_MATRIX_3X2_F saved{};
     target_->GetTransform(&saved);
     target_->SetTransform(D2D1::Matrix3x2F::Scale(view.scale, view.scale));
-    const std::wstring title = state.title.empty() ? std::wstring(tr(L"Co nowego w Launchme ")) + state.version : state.title;
+    const std::wstring title = state.title.empty() ? std::wstring(tr(L"Co nowego w GAME STATION ")) + state.version : state.title;
     const auto p = desktopDialogFrame(view, 680, std::min(560.0f, view.height - 80), title, false);
     const float x = p.left + 22, w = p.right - p.left - 44;
     textLine(state.title.empty() ? std::wstring(tr(L"Zaktualizowano. Zmiany w tej wersji:")) : state.subtitle, x, p.top + sheet_header + 22, w,

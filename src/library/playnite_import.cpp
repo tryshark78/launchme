@@ -309,7 +309,7 @@ Plan plan(const Library& library, const Options& options, const Accounts& accoun
 }
 
 bool stage(const Plan& plan, const std::filesystem::path& config, std::wstring& error) {
-    if (profile_transfer::pending(config)) { error = tr(L"Inny import czeka na ponowne uruchomienie Launchme."); return false; }
+    if (profile_transfer::pending(config)) { error = tr(L"Inny import czeka na ponowne uruchomienie GAME STATION."); return false; }
     const auto folder = config / L"import-pending.new";
     std::error_code ec;
     std::filesystem::remove_all(folder, ec);

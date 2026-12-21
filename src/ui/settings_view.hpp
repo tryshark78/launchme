@@ -180,7 +180,7 @@ enum class Id { font, home_layout, ui_accent, accent, uninstalled, emulation, mu
                    // Interfejs → Tło i szkło / Media i dane → Okładki: non-4K background upscaler and 4K background downloads.
                    wallpaper_upscale, backgrounds_4k,
                    // Dźwięk → Dźwięki interfejsu: the set's volume, mute and the moments it plays at.
-                   ui_volume, ui_muted, ui_sound_moves, ui_sound_menus, ui_sound_launch, ui_sound_packs,
+                   ui_volume, ui_muted, ui_sound_moves, ui_sound_menus, ui_sound_launch, ui_sound_packs, ui_pack_import,
                    // Media i dane → Zrzuty ekranu: gallery visibility, folder, format and shortcuts.
                    screenshots_tile, screenshots_bar, screenshots_steam, screenshots_jpeg, screenshots_outside_games,
                    screenshots_folder, screenshots_folder_reset, screenshot_key, screenshot_key_custom,

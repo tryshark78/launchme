@@ -353,7 +353,7 @@ void Launcher::settingsAppearanceRows() {
             tr(L"Sekcja ze zrzutami i podobnymi grami pod szczegółami gry."),
             {}, settings_.details_media});
         add({Id::emulation_launch_intro, Control::toggle, tr(L"Intro startowe emulacji"),
-            tr(L"Przy uruchomieniu gry z emulatora odtwarza wideo startowe konsoli z dźwiękiem na wierzchu, zamiast animacji Launchme. Pominięcie: Esc, Enter, Spacja lub A/B/X/Y."),
+            tr(L"Przy uruchomieniu gry z emulatora odtwarza wideo startowe konsoli z dźwiękiem na wierzchu, zamiast animacji GAME STATION. Pominięcie: Esc, Enter, Spacja lub A/B/X/Y."),
             {}, settings_.emulation_launch_intro});
         if (settings_.emulation_launch_intro)
             add({Id::emulation_intros_folder, Control::action, tr(L"Folder intr startowych emulacji"),
@@ -502,7 +502,7 @@ void Launcher::settingsAppearanceRows() {
         }
     }
     add({Id::emulation_launch_intro, Control::toggle, tr(L"Intro startowe emulacji"),
-         tr(L"Przy uruchomieniu gry z emulatora odtwarza wideo startowe konsoli z dźwiękiem na wierzchu, zamiast animacji Launchme. Pominięcie: Esc, Enter, Spacja lub A/B/X/Y."),
+         tr(L"Przy uruchomieniu gry z emulatora odtwarza wideo startowe konsoli z dźwiękiem na wierzchu, zamiast animacji GAME STATION. Pominięcie: Esc, Enter, Spacja lub A/B/X/Y."),
          {}, settings_.emulation_launch_intro});
     if (settings_.emulation_launch_intro)
         add({Id::emulation_intros_folder, Control::action, tr(L"Folder intr startowych emulacji"),

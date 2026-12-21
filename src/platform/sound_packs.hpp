@@ -29,8 +29,8 @@
 
 namespace sound_packs {
 
-enum class Cue { focus, open, back, start, notification };
-inline constexpr std::array<std::wstring_view, 5> stems{L"focus", L"open", L"back", L"start", L"notification"};
+enum class Cue { focus, open, back, start, notification, background };
+inline constexpr std::array<std::wstring_view, 6> stems{L"focus", L"open", L"back", L"start", L"notification", L"background"};
 inline constexpr std::array<std::wstring_view, 3> extensions{L".wav", L".mp3", L".flac"}; // First found wins.
 inline constexpr size_t max_packs = 64;
 inline constexpr std::wstring_view guide_name = L"README.txt";
@@ -98,6 +98,40 @@ inline std::optional<Pack> find(const std::filesystem::path& sounds, const std::
     return read(sounds / name);
 }
 
+// Only replace the previous pack's song when switching away. Manual theme choices still work.
+inline bool selectMusic(const std::filesystem::path& sounds, const std::wstring& previous,
+                        const std::wstring& next, std::filesystem::path& music) {
+    const auto before = music;
+    if (!previous.empty() && music.parent_path() == sounds / previous &&
+        detail::lower(music.stem().wstring()) == L"background") music.clear();
+    if (auto pack = find(sounds, next); pack && !pack->file(Cue::background).empty())
+        music = pack->file(Cue::background);
+    return before != music;
+}
+
+// Copy only recognised audio into a new directory. Never merge into an existing set.
+inline std::optional<Pack> install(const std::filesystem::path& source, const std::filesystem::path& sounds) {
+    auto pack = read(source);
+    if (!pack || pack->name == L"." || pack->name == L"..") return {};
+    std::error_code ec;
+    const auto target = sounds / source.filename();
+    if (std::filesystem::equivalent(source, target, ec)) return pack;
+    if (list(sounds).size() >= max_packs) return {};
+    std::filesystem::create_directories(sounds, ec);
+    if (ec || !std::filesystem::create_directory(target, ec)) return {};
+    for (const auto& file : pack->files) {
+        if (file.empty()) continue;
+        if (std::filesystem::is_symlink(file, ec) || ec ||
+            !std::filesystem::copy_file(file, target / file.filename(), ec)) {
+            for (const auto& copied : pack->files)
+                if (!copied.empty()) std::filesystem::remove(target / copied.filename(), ec);
+            std::filesystem::remove(target, ec);
+            return {};
+        }
+    }
+    return read(target);
+}
+
 // The folder tree the guide window and README.txt show (file names stay English: they are what is read).
 inline std::wstring tree() {
     return std::wstring(L"sounds\\\n") +
@@ -106,7 +140,7 @@ inline std::wstring tree() {
            L"        open.wav  —  " + tr(L"otwarcie menu i szuflady") + L"\n" +
            L"        back.wav  —  " + tr(L"Wstecz (Esc, B)") + L"\n" +
            L"        start.wav  —  " + tr(L"uruchomienie gry") + L"\n" +
-           L"        notification.wav  —  " + tr(L"powiadomienia");
+           L"        notification.wav  —  " + tr(L"powiadomienia") + L"\n        background.mp3  —  " + tr(L"Muzyka w tle");
 }
 
 inline std::wstring guide(const std::filesystem::path& sounds) {

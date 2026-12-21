@@ -896,7 +896,7 @@ namespace lm_window {
 bool start(std::string& error) {
     auto& s = state();
     if (s.started) return true;
-    SDL_SetHint(SDL_HINT_APP_NAME, "launchme");
+    SDL_SetHint(SDL_HINT_APP_NAME, "GAME STATION");
     SDL_SetHint(SDL_HINT_APP_ID, "io.github.uxandai.launchme");
     SDL_SetHint(SDL_HINT_QUIT_ON_LAST_WINDOW_CLOSE, "0");
     SDL_SetHint(SDL_HINT_VIDEO_ALLOW_SCREENSAVER, "1");

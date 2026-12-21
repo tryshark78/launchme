@@ -105,7 +105,7 @@ void Launcher::fillRetroContext(ViewContext& context) {
     r.theme = settings_.retro_theme;
     r.pixel_art = settings_.retro_pixel_art;
     r.blink = !retro_blink_;
-    r.brand = L"LAUNCHME";
+    r.brand = L"GAME STATION";
     r.category = capitals(category_ < categories_.size() ? categories_[category_].title : tr(L"Biblioteka"));
     r.has_prev = category_ > 0;
     r.has_next = category_ + 1 < categories_.size();

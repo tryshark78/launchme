@@ -41,7 +41,7 @@ const wchar_t* cacheDescription(storage::CacheKind kind) {
     case storage::CacheKind::artwork: return trKey(L"Automatycznie pobrane okładki, plakaty i tła. Ręcznie wybrane grafiki i kadry zostają.");
     case storage::CacheKind::trailers: return trKey(L"Zapisane na dysku zwiastuny Steam i Nintendo (pobiorą się ponownie przy odtwarzaniu).");
     case storage::CacheKind::mods: return trKey(L"Pobrane paczki modów (OptiScaler, DLSS, ReShade). Mody zainstalowane w grach zostają.");
-    case storage::CacheKind::logs: return trKey(L"Dzienniki Launchme i raporty awarii.");
+    case storage::CacheKind::logs: return trKey(L"Dzienniki GAME STATION i raporty awarii.");
     }
     return L"";
 }
@@ -572,7 +572,7 @@ std::vector<Row> Launcher::storageSettingsRows() const {
         add(std::move(status));
     } else {
         std::wstring summary = tr(L"Zainstalowane gry: ") + storage::formatBytes(s.total_games_bytes) +
-                               L" · " + tr(L"Cache Launchme: ") + storage::formatBytes(s.total_cache_bytes);
+                               L" · " + tr(L"Cache GAME STATION: ") + storage::formatBytes(s.total_cache_bytes);
         add({Id::storage_refresh, Control::action, tr(L"Odśwież pomiar dysku"),
              std::move(summary), tr(L"Odśwież")});
     }
@@ -633,7 +633,7 @@ std::vector<Row> Launcher::storageSettingsRows() const {
     }
 
     if (!s.caches.empty()) {
-        section = tr(L"Cache Launchme");
+        section = tr(L"Cache GAME STATION");
         for (const auto& bucket : s.caches) {
             std::wstring desc = tr(cacheDescription(bucket.kind));
             if (bucket.files > 0)

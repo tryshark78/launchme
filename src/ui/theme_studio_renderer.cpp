@@ -288,7 +288,7 @@ void Renderer::drawThemePreview(float left, float top, float right, float bottom
         glassFill(glass, D2D1::ColorF(0.05f, 0.055f, 0.07f, 0.55f + 0.4f * (1 - glass_level_)));
         if (panel_borders_) { brush(gray(1, 0.18f)); target_->DrawRoundedRectangle(panel, solid_.Get(), 1); }
         const float px = left + pad + 20, pw = right - left - 2 * pad - 40, py = panel_top + 24;
-        textLine(L"Aa  Launchme", px, py, pw, settings_heading_font_.Get(), gray(0.96f));
+        textLine(L"Aa  GAME STATION", px, py, pw, settings_heading_font_.Get(), gray(0.96f));
         const float row_y = py + 48;
         const auto focused_button = D2D1::RectF(px, row_y, px + 118, row_y + 38);
         const auto idle_button = D2D1::RectF(px + 130, row_y, px + 248, row_y + 38);

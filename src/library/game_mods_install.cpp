@@ -624,7 +624,7 @@ bool Job::removeAnr() {
 bool Job::remove(Mod mod) {
     auto found = record.mods.find(slug(mod));
     if (found == record.mods.end()) {
-        if (state[mod].present) return fail(tr(L"Ten mod zainstalowało inne narzędzie; Launchme usuwa tylko swoje."));
+        if (state[mod].present) return fail(tr(L"Ten mod zainstalowało inne narzędzie; GAME STATION usuwa tylko swoje."));
         return true;
     }
     switch (mod) {

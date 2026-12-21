@@ -84,7 +84,7 @@ void Launcher::propsLoadMetadata(const Game& game) {
     if (const auto shown = gamePlaytime(game, desktopSteamPlaytime(game)); shown && *shown)
         ui.fields[custom_game_ui::meta_playtime_field] = metadata::playtimeText(*shown);
     if (automatic) {
-        const auto* origin = steamArtwork(game) ? L"Steam" : game.store_playtime_minutes > localPlaytime(game) ? sourceName(game.source) : L"Launchme";
+        const auto* origin = steamArtwork(game) ? L"Steam" : game.store_playtime_minutes > localPlaytime(game) ? sourceName(game.source) : L"GAME STATION";
         ui.meta_playtime_note = tr(L"Automatycznie: ") + formatPlaytime(*automatic) + L" (" + origin + L")";
     } else {
         ui.meta_playtime_note = tr(L"Steam: czas gry jeszcze się wczytuje");
@@ -328,7 +328,7 @@ void Launcher::propsRefreshExtras() {
         ui.extra_rows.push_back({
             entry.kind,
             std::wstring(tr(L"Skrót: ")) + shortcutPlaceName(entry.place),
-            on ? tr(L"Uruchamia tę grę przez Launchme.") : tr(L"Utwórz skrót uruchamiający grę przez Launchme."),
+            on ? tr(L"Uruchamia tę grę przez GAME STATION.") : tr(L"Utwórz skrót uruchamiający grę przez GAME STATION."),
             {},
             true, on, true
         });

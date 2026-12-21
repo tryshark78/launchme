@@ -1085,7 +1085,7 @@ Error installRuntime(std::string_view name, const Cancel& cancel) {
 
 launch_options_catalog::Text originName(Origin origin) {
     switch (origin) {
-    case Origin::launchme: return {L"Launchme", L"Launchme"};
+    case Origin::launchme: return {L"GAME STATION", L"GAME STATION"};
     case Origin::steam_compat: return {L"Steam (compatibilitytools.d)", L"Steam (compatibilitytools.d)"};
     case Origin::steam_system: return {L"Pakiet systemowy", L"System package"};
     case Origin::steam_official: return {L"Steam", L"Steam"};

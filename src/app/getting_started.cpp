@@ -20,7 +20,7 @@ constexpr Step steps[] = {
      trKey(L"Opcjonalne, dają okładki i opisy. RAWG: rawg.io/apidocs · SteamGridDB: steamgriddb.com/profile/preferences/api · ScreenScraper: konto na screenscraper.fr."),
      glyph::settings},
     {trKey(L"Folder z ROM-ami"),
-     trKey(L"Wskaż folder z grami na konsole (ES-DE i EmuDeck są wykrywane same). Emulatory dobierze Launchme."), glyph::folder_open},
+     trKey(L"Wskaż folder z grami na konsole (ES-DE i EmuDeck są wykrywane same). Emulatory dobierze GAME STATION."), glyph::folder_open},
     {trKey(L"Dodaj grę z dysku"), nullptr, glyph::game},
     {trKey(L"Poznaj Tryb TV"), nullptr, glyph::tv},
 };

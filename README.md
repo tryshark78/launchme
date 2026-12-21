@@ -1,7 +1,9 @@
-![launchme](docs/branding/readme-banner.svg)
+![GAME STATION](docs/branding/readme-banner.svg)
 
-**[Website](https://uxandai.github.io/launchme-website/)** · **[Changelog](changelog/)** · **[Download](../../releases/latest)** ·
-**[Discord](https://discord.gg/JrEwvwAMKu)** · **[Architecture](docs/ARCHITECTURE.md)**
+**[Download for Windows](https://github.com/tryshark78/launchme/releases/latest)** · **[Sound packs](#sound-packs)** · **[Architecture](docs/ARCHITECTURE.md)**
+
+GAME STATION is a community fork of [uxandai/launchme](https://github.com/uxandai/launchme) based on 0.9.16.
+It keeps the original portal icon and profile format.
 
 A console-style game launcher for Windows 10/11, made for a gamepad: Steam, GOG, Epic, EA, Battle.net, Ubisoft,
 Amazon, Xbox, itch.io, DRM-free folders, emulators and your own programs in one library. Native C++20 (Win32, Direct2D),
@@ -55,11 +57,34 @@ no HTML UI. English, Polish, Brazilian Portuguese, Spanish, German, French and R
 | Screensaver: open the shown game / step through games | Enter / ← → or PgUp PgDn | A / LB RB |
 | Soundtrack Player playback | Space (play/pause), PgUp / PgDn (prev/next track), Ctrl+F (search) | X (play/pause), LB / RB (prev/next), Y (search) |
 
+## Sound packs
+
+**Каталог звуковых паков / Sound pack downloads** — `<blank>` · сайт готовится / coming soon.
+
+Распакуйте архив и откройте **Настройки → Звук → Звуки интерфейса → Импортировать пак**.
+Выберите папку с файлом `focus.wav`. Лаунчер скопирует звуки в профиль и сразу выберет пак.
+Название папки станет названием пака. Для повторного импорта используйте новое имя.
+
+Extract the pack and select its folder under **Settings → Sound → Interface sounds → Import sound pack**.
+The folder name becomes the set name. The importer accepts WAV, MP3 and FLAC for every entry.
+
+| File | Назначение | Purpose |
+| --- | --- | --- |
+| `focus.wav` | Навигация, обязательный файл | Navigation, required |
+| `open.wav` | Открытие меню | Open menu |
+| `back.wav` | Назад | Back |
+| `start.wav` | Запуск игры | Start game |
+| `notification.wav` | Уведомления | Notifications |
+| `background.mp3` | Фоновая музыка меню | Menu music |
+
+Музыка меню звучит в ТВ-режиме. Если включена музыка игр, она имеет приоритет.
+Паки можно переключать в том же разделе. Оригинальные звуки PlayStation в релиз не входят.
+
 ## Download
 
-[Releases](../../releases): `launchme-<version>-win64-setup.exe` installs for your account (no admin prompt; `/ALLUSERS`
-for Program Files, `/VERYSILENT` for silent), or unpack `launchme-<version>-win64.zip` anywhere. Linux:
-`launchme-<version>-x86_64.AppImage`. Settings, keys and caches live in `%LOCALAPPDATA%\Launchme`
+Download the portable Windows x64 ZIP from [Releases](https://github.com/tryshark78/launchme/releases/latest).
+Extract the whole folder and start `launchme.exe`. Keep the assets, plugin packages and `launchme.local-build` together.
+Settings, keys and caches live in `%LOCALAPPDATA%\Launchme`
 (Linux: `~/.local/share/launchme`; any folder with `LAUNCHME_CONFIG_DIR`).
 
 ## API keys (optional, free)
@@ -82,7 +107,7 @@ or set `DEEPSEEK_API_KEY`. Use **Test connection** to check the selected model.
 Her pictures and her memory model (about 90 MB) are not in the download:
 **Settings → Assistant → Download required files** fetches them from GitHub, and offers updates. All keys are stored encrypted for your Windows user (DPAPI; AES-GCM on Linux).
 A key can also come from an environment variable (e.g. `STEAMGRIDDB_API_KEY`), or from a one-line text file
-such as `%LOCALAPPDATA%\Launchme\steamgriddb_api_key.txt`, which launchme encrypts in place the first time it reads it.
+such as `%LOCALAPPDATA%\Launchme\steamgriddb_api_key.txt`, which GAME STATION encrypts in place the first time it reads it.
 
 ## Building
 
@@ -112,6 +137,6 @@ cmake -S . -B build/linux -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build b
 Copyright © 2026 uxandai. [GNU GPL v3 or later](LICENSE) (releases up to 0.3.2: MIT). Third-party notices ship in
 `plugin-packages/licenses/` and `assets/companion-embeddings/`; studio logos from HVR88's
 [Monochrome Gaming Logos](https://github.com/HVR88/Monochrome-Gaming-Logos), case fronts from Twicethedad's
-[Game Cases](https://github.com/Twicethedad/Game-Cases) (MIT). Launchme is not affiliated with any store or console
+[Game Cases](https://github.com/Twicethedad/Game-Cases) (MIT). GAME STATION is not affiliated with any store or console
 vendor and does not bundle ROMs, BIOS files, emulators, or copyrighted console startup videos (bring your own).
 Trademarks belong to their owners.

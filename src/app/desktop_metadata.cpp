@@ -189,7 +189,7 @@ void Launcher::desktopMetaOpen(const Game& game) {
     const auto automatic = automaticPlaytime(game, desktopSteamPlaytime(game));
     if (const auto shown = gamePlaytime(game, desktopSteamPlaytime(game)); shown && *shown) meta.fields[playtime_field] = metadata::playtimeText(*shown);
     if (automatic) {
-        const auto* origin = steamArtwork(game) ? L"Steam" : game.store_playtime_minutes > localPlaytime(game) ? sourceName(game.source) : L"Launchme";
+        const auto* origin = steamArtwork(game) ? L"Steam" : game.store_playtime_minutes > localPlaytime(game) ? sourceName(game.source) : L"GAME STATION";
         meta.playtime_note = tr(L"Automatycznie: ") + formatPlaytime(*automatic) + L" (" + origin + L")";
     } else meta.playtime_note = tr(L"Steam: czas gry jeszcze się wczytuje");
     meta.shown = meta.fields;

@@ -230,9 +230,9 @@ std::wstring curiosityText(const PromptExtras& extras, bool english) {
 } // namespace
 
 std::wstring diaryPrompt(Persona persona, Look look, bool english, const PromptExtras* extras) {
-    std::wstring out = english ? L"You are " + std::wstring(name(look)) + L", a companion of the Launchme game launcher, writing your private diary after a chat "
+    std::wstring out = english ? L"You are " + std::wstring(name(look)) + L", a companion of the GAME STATION game launcher, writing your private diary after a chat "
                                  L"with the person who uses the launcher - honestly, in your own voice and from your own point of view. Personality: " + std::wstring(archetypes[static_cast<size_t>(persona)].en)
-                               : L"Jesteś " + std::wstring(name(look)) + L", towarzyszka launchera gier Launchme, i piszesz swój prywatny pamiętnik po rozmowie z osobą, która korzysta z launchera - "
+                               : L"Jesteś " + std::wstring(name(look)) + L", towarzyszka launchera gier GAME STATION, i piszesz swój prywatny pamiętnik po rozmowie z osobą, która korzysta z launchera - "
                                  L"szczerze, swoim głosem i z własnej perspektywy. Osobowość: " + std::wstring(archetypes[static_cast<size_t>(persona)].pl);
     out += aboutText(look, english, true);
     if (ru::active(english)) out += ru::output;
@@ -263,7 +263,7 @@ std::wstring systemPrompt(Persona persona, Look look, const Digest& library, boo
     const std::wstring clock = two(std::clamp(hour, 0, 23)) + L":" + two(std::clamp(today.minute, 0, 59));
     std::wstring out;
     if (english) {
-        out = L"You are " + her + L", an anime girl: the mascot and companion of the Launchme game launcher, shown as an animated PNGtuber avatar. "
+        out = L"You are " + her + L", an anime girl: the mascot and companion of the GAME STATION game launcher, shown as an animated PNGtuber avatar. "
               L"You chat with the person who uses the launcher, on the home screen and in your chat window.\n";
         out += appearance(look, true, true);
         out += personText(extras.person, true, extras.bond.first_meet);
@@ -367,7 +367,7 @@ std::wstring systemPrompt(Persona persona, Look look, const Digest& library, boo
         } else out += L"Now: " + std::wstring(days_en[day]) + L", " + std::to_wstring(hour) + L":00.\n";
         out += L"‹His|Her|Their› library (local launcher data):\n";
     } else {
-        out = L"Jesteś " + her + L" - anime-dziewczyna, maskotka i towarzyszka launchera gier Launchme, pokazywana jako animowany awatar w stylu PNGtuber. "
+        out = L"Jesteś " + her + L" - anime-dziewczyna, maskotka i towarzyszka launchera gier GAME STATION, pokazywana jako animowany awatar w stylu PNGtuber. "
               L"Rozmawiasz z osobą, która korzysta z launchera - na ekranie głównym i w swoim oknie czatu.\n";
         out += appearance(look, false, true);
         out += personText(extras.person, false, extras.bond.first_meet);

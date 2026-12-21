@@ -182,7 +182,7 @@ void Launcher::openXboxUpdate(const Game& game) {
     if (!xboxUpdateAvailable(game)) return;
     // The account's copy of the game (the installed entry may carry only the folder's facts).
     auto account_game = game;
-    if (!xboxOwnInstall(account_game)) { showNotification(NotificationKind::error, L"Xbox", tr(L"Włącz instalację przez Launchme w Biblioteka → Xbox.")); return; }
+    if (!xboxOwnInstall(account_game)) { showNotification(NotificationKind::error, L"Xbox", tr(L"Włącz instalację przez GAME STATION w Biblioteka → Xbox.")); return; }
     openXboxInstall(account_game);
     // The same folder: the helper downloads only the files that changed.
     if (gog_install_ui_.open && gog_install_ui_.game.source_id == game.source_id && !gog_install_ui_.snapshot.busy()) {

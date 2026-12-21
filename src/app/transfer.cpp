@@ -50,11 +50,11 @@ std::wstring size(uint64_t bytes) {
 std::wstring amount(size_t files, uint64_t bytes) { return tr(L"Pliki: ") + std::to_wstring(files) + L" · " + size(bytes); }
 struct PlayniteOption { const char* key; const wchar_t* title; const wchar_t* description; bool playnite::Options::*flag; };
 const PlayniteOption playnite_options[] = {
-    {"playtime", trKey(L"Czas gry i ostatnio grane"), trKey(L"Także data dodania. Większy czas wygrywa z tym, co Launchme już zna."), &playnite::Options::playtime},
+    {"playtime", trKey(L"Czas gry i ostatnio grane"), trKey(L"Także data dodania. Większy czas wygrywa z tym, co GAME STATION już zna."), &playnite::Options::playtime},
     {"favorites", trKey(L"Ulubione"), trKey(L"Gry Steam trafiają do ulubionych Twojego konta Steam."), &playnite::Options::favorites},
     {"hidden", trKey(L"Ukryte gry"), trKey(L"Gry ukryte w Playnite będą ukryte także tutaj."), &playnite::Options::hidden},
-    {"categories", trKey(L"Kategorie jako kolekcje"), trKey(L"Każda kategoria Playnite staje się kolekcją Launchme."), &playnite::Options::categories},
-    {"tags", trKey(L"Tagi jako kolekcje"), trKey(L"Każdy tag Playnite staje się kolekcją Launchme."), &playnite::Options::tags},
+    {"categories", trKey(L"Kategorie jako kolekcje"), trKey(L"Każda kategoria Playnite staje się kolekcją GAME STATION."), &playnite::Options::categories},
+    {"tags", trKey(L"Tagi jako kolekcje"), trKey(L"Każdy tag Playnite staje się kolekcją GAME STATION."), &playnite::Options::tags},
     {"completion", trKey(L"Status ukończenia jako kolekcje"), trKey(L"Np. „Ukończone” albo „W trakcie”."), &playnite::Options::completion},
     {"artwork", trKey(L"Okładki i tła"), trKey(L"Okładka Playnite jako plakat, tło jako grafika tła gry."), &playnite::Options::artwork},
     {"own_games", trKey(L"Gry bez sklepu"), trKey(L"Gry uruchamiane z pliku trafiają do Gier dodanych ręcznie."), &playnite::Options::own_games},
@@ -90,7 +90,7 @@ std::vector<Row> Launcher::transferSettingsRows() const {
         add(std::move(row));
     } else if (t.restart_ready) {
         add({Id::transfer_status, Control::action, tr(L"Import gotowy"),
-             tr(L"Wczyta się przy następnym starcie Launchme. Pliki, które zmieni, trafią do folderu backups."), tr(L"Uruchom ponownie")});
+             tr(L"Wczyta się przy następnym starcie GAME STATION. Pliki, które zmieni, trafią do folderu backups."), tr(L"Uruchom ponownie")});
     } else if (!t.status.empty()) {
         Row row{Id::transfer_status, Control::action, t.status_error ? tr(L"Nie udało się") : tr(L"Gotowe"), t.status, {}};
         row.locked = true; row.lines = 3;
@@ -101,7 +101,7 @@ std::vector<Row> Launcher::transferSettingsRows() const {
     if (settings_state_.at(Page::transfer_import) && t.manifest) {
         const auto& m = *t.manifest;
         Row info{Id::transfer_status, Control::action, t.zip.filename().wstring(),
-                 (m.app_version.empty() ? std::wstring(L"Launchme") : L"Launchme " + text_encoding::wideLenient(m.app_version)) + L" · " + (m.system == "linux" ? L"Linux" : L"Windows") + L" · " +
+                 (m.app_version.empty() ? std::wstring(L"GAME STATION") : L"GAME STATION " + text_encoding::wideLenient(m.app_version)) + L" · " + (m.system == "linux" ? L"Linux" : L"Windows") + L" · " +
                      text_encoding::wideLenient(m.created.substr(0, 10)), {}};
         info.locked = true;
         if (t.job == TJob::none && !t.restart_ready && t.status.empty()) add(std::move(info));
@@ -121,9 +121,9 @@ std::vector<Row> Launcher::transferSettingsRows() const {
              tr(L"Wyłączone: kopia dopisuje to, czego tu brakuje (czas gry - większy, kolekcje - suma). Włączone: kopia zastępuje te części; obecne pliki trafią do folderu backups."),
              {}, t.mode == profile_transfer::Mode::replace});
         add({Id::transfer_paths, Control::text, tr(L"Zmiana ścieżek"),
-             tr(L"Gdy dyski lub system są inne: „D:\\ROMs => /home/deck/ROMs; E:\\Gry => F:\\Gry”. Folder danych Launchme przenosi się sam."),
+             tr(L"Gdy dyski lub system są inne: „D:\\ROMs => /home/deck/ROMs; E:\\Gry => F:\\Gry”. Folder danych GAME STATION przenosi się sam."),
              t.paths.empty() ? std::wstring(tr(L"Brak")) : t.paths});
-        Row apply{Id::transfer_apply, Control::action, tr(L"Importuj"), tr(L"Kopia zostanie sprawdzona i przygotowana; Launchme wczyta ją po ponownym uruchomieniu."), tr(L"Importuj")};
+        Row apply{Id::transfer_apply, Control::action, tr(L"Importuj"), tr(L"Kopia zostanie sprawdzona i przygotowana; GAME STATION wczyta ją po ponownym uruchomieniu."), tr(L"Importuj")};
         apply.locked = busy || t.import_parts.empty() || (sealed && t.password.empty());
         add(std::move(apply));
         return rows;
@@ -157,7 +157,7 @@ std::vector<Row> Launcher::transferSettingsRows() const {
             add(std::move(row));
         }
         Row apply{Id::playnite_apply, Control::action, tr(L"Importuj z Playnite"),
-                  tr(L"Dopisuje do tego, co już jest; nic nie zostanie usunięte. Launchme wczyta import po ponownym uruchomieniu."), tr(L"Importuj")};
+                  tr(L"Dopisuje do tego, co już jest; nic nie zostanie usunięte. GAME STATION wczyta import po ponownym uruchomieniu."), tr(L"Importuj")};
         apply.locked = busy;
         add(std::move(apply));
         return rows;
@@ -234,7 +234,7 @@ void Launcher::transferFinished(uint32_t generation, const profile_transfer::Res
     else if (staged) {
         transfer_.status.clear();
         transfer_.restart_ready = true;
-        showNotification(NotificationKind::launch, tr(L"Import gotowy"), tr(L"Uruchom ponownie Launchme, aby go wczytać."), 0, {NoticeTarget::Action::history});
+        showNotification(NotificationKind::launch, tr(L"Import gotowy"), tr(L"Uruchom ponownie GAME STATION, aby go wczytać."), 0, {NoticeTarget::Action::history});
     } else {
         transfer_.status = tr(L"Kopia zapisana: ") + result.path.wstring() + L" (" + amount(result.files, result.bytes) + L")";
         showNotification(NotificationKind::launch, tr(L"Kopia gotowa"), result.path.filename().wstring(), 0, {NoticeTarget::Action::history});
@@ -311,7 +311,7 @@ void Launcher::transferStage() {
 void Launcher::transferPickBackup() {
     file_browser::Request request;
     request.mode = file_browser::Mode::file;
-    request.title = tr(L"Kopia Launchme do wczytania");
+    request.title = tr(L"Kopia GAME STATION do wczytania");
     request.extensions = {L".zip"};
     request.filter_label = L"ZIP";
     request.native = [this, title = request.title] { return pickPath(hwnd_, false, title, {L".zip"}, L"ZIP", false, {}); };
@@ -319,7 +319,7 @@ void Launcher::transferPickBackup() {
         if (zip.empty()) return;
         std::wstring error;
         auto manifest = profile_transfer::inspect(zip, error);
-        if (!manifest) { showNotification(NotificationKind::error, tr(L"To nie jest kopia Launchme"), error, 0, {NoticeTarget::Action::temporary}); return; }
+        if (!manifest) { showNotification(NotificationKind::error, tr(L"To nie jest kopia GAME STATION"), error, 0, {NoticeTarget::Action::temporary}); return; }
         transfer_.zip = zip;
         transfer_.import_parts.clear();
         for (const auto& [part, info] : manifest->parts) if (part != Part::artwork_cache) transfer_.import_parts.insert(part);

@@ -43,7 +43,7 @@ if [ -d "$BUILD/licenses" ]; then cp -r "$BUILD/licenses" "$APPDIR/usr/bin/licen
 cat > "$OUT/launchme.desktop" <<EOF
 [Desktop Entry]
 Type=Application
-Name=Launchme
+Name=GAME STATION
 GenericName=Game launcher
 Comment=Console-style game launcher
 Exec=launchme

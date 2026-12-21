@@ -111,7 +111,7 @@ void Launcher::gogOverlayRow(std::vector<settings_ui::Row>& rows) {
     const bool ready = settings_.gog_overlay && !gog_overlay_busy_ && gogOverlayReady();
     if (!settings_.gog_comet) detail += L"\n" + std::wstring(tr(L"Wymaga osiągnięć bez Galaxy."));
     else if (gog_overlay_busy_) detail += L"\n" + std::wstring(tr(L"Pobieranie…"));
-    else if (ready) detail += L"\n" + std::wstring(tr(L"Pobrana. W grze Shift+Tab otwiera nakładkę GOG, a nakładkę Launchme przycisk Guide."));
+    else if (ready) detail += L"\n" + std::wstring(tr(L"Pobrana. W grze Shift+Tab otwiera nakładkę GOG, a nakładkę GAME STATION przycisk Guide."));
     else if (settings_.gog_overlay) detail += L"\n" + std::wstring(tr(L"Nie pobrano (brak sieci?). Wyłącz i włącz, aby spróbować ponownie."));
     Row row{Id::gog_overlay, Control::toggle, tr(L"Nakładka Galaxy"), std::move(detail), {}, settings_.gog_overlay && settings_.gog_comet};
     row.locked = !settings_.gog_comet || gog_overlay_busy_;
@@ -197,7 +197,7 @@ void Launcher::gogGalaxyServiceRow(std::vector<settings_ui::Row>& rows) {
     row.locked = gog_galaxy_service_busy_ || state == State::galaxy || state == State::unknown;
 #else
     Row row{Id::gog_galaxy_service, Control::toggle, tr(L"Usługa zastępcza Galaxy"),
-            why + L" " + tr(L"Launchme dodaje ją do prefiksu Wine/Proton gry GOG przed jej startem."), {}, settings_.gog_galaxy_service};
+            why + L" " + tr(L"GAME STATION dodaje ją do prefiksu Wine/Proton gry GOG przed jej startem."), {}, settings_.gog_galaxy_service};
 #endif
     row.lines = 3;
     rows.push_back(std::move(row));

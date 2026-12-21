@@ -568,7 +568,7 @@ std::vector<Entry> scanOwnFolder(const std::filesystem::path& folder, const std:
             }
         }
         if (entry.game_name.empty()) {
-            entry.game_name = subfolder_name.empty() ? std::wstring(L"Launchme") : subfolder_name;
+            entry.game_name = subfolder_name.empty() ? std::wstring(L"GAME STATION") : subfolder_name;
         }
         if (!entry.captured_at) entry.captured_at = fileModifiedUnix(file_path);
 
@@ -646,7 +646,7 @@ std::optional<Entry> saveCapturedBytes(const std::filesystem::path& folder, cons
                                        uint32_t width, uint32_t height, uint64_t now) {
     if (encoded.empty()) return std::nullopt;
     const auto root = effectiveFolder(folder);
-    const std::wstring display_name = game.name.empty() ? std::wstring(L"Launchme") : game.name;
+    const std::wstring display_name = game.name.empty() ? std::wstring(L"GAME STATION") : game.name;
     const auto game_dir = root / safeFolderName(display_name);
     std::error_code ec;
     std::filesystem::create_directories(game_dir, ec);

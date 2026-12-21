@@ -668,19 +668,19 @@ void Launcher::compatSettingsRows() {
             if (shortcutAvailable(compat_.game, ShortcutPlace::steam)) {
                 const bool in_steam = hasShortcut(compat_.game, ShortcutPlace::steam);
                 add({Id::launch_steam, Control::action, L"Steam",
-                     in_steam ? std::wstring(tr(L"Gra jest w bibliotece Steam: Steam uruchamia ją przez Launchme, z tymi opcjami.")) :
-                                std::wstring(tr(L"Skrót w bibliotece Steam (także w trybie gry na Steam Decku), z grafikami; gra startuje przez Launchme.")),
+                     in_steam ? std::wstring(tr(L"Gra jest w bibliotece Steam: Steam uruchamia ją przez GAME STATION, z tymi opcjami.")) :
+                                std::wstring(tr(L"Skrót w bibliotece Steam (także w trybie gry na Steam Decku), z grafikami; gra startuje przez GAME STATION.")),
                      in_steam ? tr(L"Usuń ze Steam") : tr(L"Dodaj do Steam")});
             }
             if (shortcutAvailable(compat_.game, ShortcutPlace::desktop)) {
                 const bool there = hasShortcut(compat_.game, ShortcutPlace::desktop);
                 add({Id::launch_shortcut_desktop, Control::action, tr(L"Skrót na pulpicie"),
-                     tr(L"Ikona gry na pulpicie; uruchamia ją przez Launchme, z tymi opcjami."), there ? tr(L"Usuń") : tr(L"Utwórz")});
+                     tr(L"Ikona gry na pulpicie; uruchamia ją przez GAME STATION, z tymi opcjami."), there ? tr(L"Usuń") : tr(L"Utwórz")});
             }
             if (shortcutAvailable(compat_.game, ShortcutPlace::menu)) {
                 const bool there = hasShortcut(compat_.game, ShortcutPlace::menu);
                 add({Id::launch_shortcut_menu, Control::action, tr(L"Menu aplikacji"),
-                     tr(L"Gra na liście programów systemu, jak gry spoza Launchme."), there ? tr(L"Usuń") : tr(L"Dodaj")});
+                     tr(L"Gra na liście programów systemu, jak gry spoza GAME STATION."), there ? tr(L"Usuń") : tr(L"Dodaj")});
             }
         }
         break;

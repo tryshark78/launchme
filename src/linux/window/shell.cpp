@@ -381,8 +381,8 @@ BOOL Shell_NotifyIconW(DWORD message, NOTIFYICONDATAW* data) {
             };
             // Until the launcher hands over its menu (Shell_NotifyIconMenu): show and close, with the
             // ids of src/app/tray_menu.hpp.
-            add(text_encoding::utf8(tr(L"Pokaż launchme")).c_str(), 1);
-            add(text_encoding::utf8(tr(L"Zamknij launchme")).c_str(), 2);
+            add(text_encoding::utf8(tr(L"Pokaż GAME STATION")).c_str(), 1);
+            add(text_encoding::utf8(tr(L"Zamknij GAME STATION")).c_str(), 2);
         }
         return TRUE;
     }

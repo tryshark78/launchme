@@ -72,7 +72,7 @@ std::wstring Launcher::settingsPageTitle(const settings_ui::PageFrame* frame) co
     case Page::default_grid: return tr(L"Opcje siatki");
     case Page::launching: return tr(L"Uruchamianie i mody");
     case Page::save_games: return tr(L"Zapisy gier");
-    case Page::outside_shortcuts: return tr(L"Skróty poza Launchme");
+    case Page::outside_shortcuts: return tr(L"Skróty poza GAME STATION");
     case Page::layout_options: return tr(L"Opcje układu: ") + std::wstring(tr(home_layouts[std::min(static_cast<size_t>(settings_.home_layout), home_layouts.size() - 1)]));
     case Page::cover_focus: return tr(L"Zaznaczona okładka");
     case Page::backdrop: return tr(L"Tło i szkło");
@@ -261,8 +261,8 @@ void Launcher::buildSettingsRows() {
                 const bool there = hasShortcut(shortcuts_game_, place);
                 Row row{place == ShortcutPlace::desktop ? Id::launch_shortcut_desktop : place == ShortcutPlace::menu ? Id::launch_shortcut_menu : Id::launch_steam,
                         Control::toggle, shortcutPlaceName(place),
-                        place == ShortcutPlace::steam ? std::wstring(tr(L"Skrót w bibliotece Steam (także w trybie gry na Steam Decku), z grafikami; gra startuje przez Launchme."))
-                                                      : std::wstring(tr(L"Uruchamia grę przez Launchme, z jej opcjami uruchamiania.")),
+                        place == ShortcutPlace::steam ? std::wstring(tr(L"Skrót w bibliotece Steam (także w trybie gry na Steam Decku), z grafikami; gra startuje przez GAME STATION."))
+                                                      : std::wstring(tr(L"Uruchamia grę przez GAME STATION, z jej opcjami uruchamiania.")),
                         {}, there};
                 add(std::move(row));
             }
@@ -300,7 +300,7 @@ void Launcher::buildSettingsRows() {
         if (settings_state_.at(Page::outside_shortcuts)) {
             if (shortcutsEverywhere(false))
                 add({Id::shortcuts_all_menu, Control::action, shortcutPlaceName(ShortcutPlace::menu),
-                     tr(L"Dodaje skróty wszystkich zainstalowanych gier (startują przez Launchme)."), tr(L"Dodaj wszystkie")});
+                     tr(L"Dodaje skróty wszystkich zainstalowanych gier (startują przez GAME STATION)."), tr(L"Dodaj wszystkie")});
             if (shortcutsEverywhere(true))
                 add({Id::shortcuts_all_steam, Control::action, L"Steam",
                      tr(L"Dodaje gry spoza Steam jako skróty w bibliotece Steam (także na Steam Decku)."), tr(L"Dodaj wszystkie")});
@@ -369,7 +369,7 @@ void Launcher::buildSettingsRows() {
         pageRow(Page::save_games, tr(L"Zapisy gier"), tr(L"Automatyczne kopie zapisów po zamknięciu gry (Ludusavi)."),
                 settings_.save_backup_after_game ? tr(L"Włączone") : tr(L"Wyłączone"));
         if (shortcutsEverywhere(false) || shortcutsEverywhere(true))
-            pageRow(Page::outside_shortcuts, tr(L"Skróty poza Launchme"), tr(L"Skróty gier w Menu Start i bibliotece Steam."), {});
+            pageRow(Page::outside_shortcuts, tr(L"Skróty poza GAME STATION"), tr(L"Skróty gier w Menu Start i bibliotece Steam."), {});
         break;
     case settings_ui::Category::media: {
         if (settings_state_.at(Page::screenscraper)) {
@@ -443,7 +443,7 @@ void Launcher::buildSettingsRows() {
                       tr(L"Bezstratny PNG lub mniejszy JPEG (92%)."),
                       screenshot_formats, settings_.screenshots_jpeg ? 1 : 0);
             add({Id::screenshots_outside_games, Control::toggle, tr(L"Zrzuty także poza grami"),
-                tr(L"Pozwala robić zrzuty ekranu skrótem również na pulpicie i w Launchme."), {}, settings_.screenshots_outside_games});
+                tr(L"Pozwala robić zrzuty ekranu skrótem również na pulpicie i w GAME STATION."), {}, settings_.screenshots_outside_games});
             section(tr(L"Skróty robienia zrzutów"));
             {
                 Row row{Id::screenshot_key, Control::choice, tr(L"Skrót klawiszowy"),
@@ -556,7 +556,7 @@ void Launcher::buildSettingsRows() {
         add({Id::steam_trailers, Control::toggle, tr(L"Zwiastuny gier Steam i Nintendo"),
             tr(L"Krótkie zwiastuny ze sklepu zamiast statycznego tła, pobierane raz."), {}, settings_.steam_trailers});
         add({Id::game_music, Control::toggle, tr(L"Muzyka z gier w tle"),
-            tr(L"Odtwarza motyw muzyczny zaznaczonej gry zamiast muzyki Launchme (YouTube / iTunes, pobierany raz). Działa również z wyciszonymi filmami i zwiastunami; gdy film ma dźwięk, muzyka pauzuje."),
+            tr(L"Odtwarza motyw muzyczny zaznaczonej gry zamiast muzyki GAME STATION (YouTube / iTunes, pobierany raz). Działa również z wyciszonymi filmami i zwiastunami; gdy film ma dźwięk, muzyka pauzuje."),
             {}, settings_.game_music});
         if (settings_.game_music) {
             add({Id::game_music_volume, Control::slider, tr(L"Głośność muzyki z gier"),
@@ -652,6 +652,8 @@ void Launcher::buildSettingsRows() {
                  ui_sound_packs_.empty() ? std::wstring(tr(L"Twoje pliki .wav lub .mp3 jako dźwięki interfejsu."))
                                          : tr(L"Zestawy w folderze sounds: ") + std::to_wstring(ui_sound_packs_.size()),
                  tr(L"Jak dodać")});
+            add({Id::ui_pack_import, Control::action, tr(L"Importuj zestaw"),
+                 tr(L"Folder z focus.wav i opcjonalną muzyką background.mp3"), tr(L"Wybierz")});
             if (settings_.ui_sound != ui_sound_none) {
                 const float volume = std::clamp(settings_.ui_volume, 0, 100) / 100.0f;
                 add({Id::ui_volume, Control::slider, tr(L"Głośność interfejsu"), tr(L"0% wycisza dźwięki interfejsu."),
@@ -725,9 +727,9 @@ void Launcher::buildSettingsRows() {
             tr(L"Niezależna głośność wbudowanego odtwarzacza muzyki (YouTube i Steam OST)."),
             percent(settings_.music_player_volume), false, settings_.music_player_volume});
         add({Id::music_mute_on_game, Control::toggle, tr(L"Wyciszaj muzykę po uruchomieniu gry"),
-            tr(L"Wstrzymuje odtwarzacz soundtracków na czas gry i wznawia po powrocie do Launchme."), {}, settings_.music_mute_on_game});
+            tr(L"Wstrzymuje odtwarzacz soundtracków na czas gry i wznawia po powrocie do GAME STATION."), {}, settings_.music_mute_on_game});
         add({Id::music_resume_tv, Control::toggle, tr(L"Wznawiaj muzykę przy starcie (Tryb TV)"),
-            tr(L"Po uruchomieniu Launchme w trybie TV automatycznie wznawia ostatnio słuchany soundtrack."), {}, settings_.music_resume_tv});
+            tr(L"Po uruchomieniu GAME STATION w trybie TV automatycznie wznawia ostatnio słuchany soundtrack."), {}, settings_.music_resume_tv});
         add({Id::music_resume_desktop, Control::toggle, tr(L"Wznawiaj muzykę przy starcie (Desktop)"),
             tr(L"Po uruchomieniu okna desktopowego automatycznie wznawia ostatnio słuchany soundtrack."), {}, settings_.music_resume_desktop});
         add({Id::music_tile, Control::toggle, tr(L"Kafel „Muzyka”"),
@@ -1008,7 +1010,7 @@ void Launcher::buildSettingsRows() {
             {}, settings_.autostart});
         // The notification area (src/app/tray.cpp).
         add({Id::close_to_tray, Control::toggle, tr(L"Zamknięcie okna chowa do zasobnika"),
-            tr(L"✕ i Alt+F4 minimalizują launchme do ikony w zasobniku."),
+            tr(L"✕ i Alt+F4 minimalizują GAME STATION do ikony w zasobniku."),
             {}, settings_.close_to_tray});
         add({Id::hide_while_playing, Control::toggle, tr(L"Chowaj do zasobnika podczas gry"),
             tr(L"Ukrywa launcher z paska zadań i Alt+Tab, gdy działa gra."),
@@ -1056,10 +1058,10 @@ void Launcher::buildSettingsRows() {
             {}, settings_.background_yield});
         section(tr(L"Pomoc"));
         // The version, and the folder with the logs and crash reports a user can send.
-        add({Id::about, Control::action, L"Launchme " + diagnostics::version(),
+        add({Id::about, Control::action, L"GAME STATION " + diagnostics::version(),
             tr(L"Dane i raporty awarii (crashes): ") + userConfigDirectory().wstring(), tr(L"Otwórz folder")});
         add({Id::logs, Control::action, tr(L"Logi"),
-            tr(L"Dzienniki Launchme z 3 dni (logs/launchme-app) oraz włączone logi gier."),
+            tr(L"Dzienniki GAME STATION z 3 dni (logs/launchme-app) oraz włączone logi gier."),
             tr(L"Otwórz folder logów")});
         // Przewodnik: one row in each face. The desktop window: the first steps' panel again, its progress reset
         // (src/app/getting_started.cpp); Tryb TV: the first-run walkthrough again (src/app/tour.cpp).
@@ -1070,12 +1072,12 @@ void Launcher::buildSettingsRows() {
             add({Id::tour, Control::action, tr(L"Przewodnik"),
                 tr(L"Wprowadzenie z pierwszego uruchomienia: panele, menu gry i wybór układu."), tr(L"Pokaż")});
         add({Id::discord, Control::action, L"Discord",
-            tr(L"Pytania, pomysły i nowości: serwer społeczności Launchme."), tr(L"Otwórz")});
+            tr(L"Pytania, pomysły i nowości: serwer społeczności GAME STATION."), tr(L"Otwórz")});
         section(L"Sunshine / Apollo");
         add({Id::sunshine_enabled, Control::toggle, tr(L"Integracja Sunshine / Apollo"),
             sunshine_syncing_ ? std::wstring(tr(L"Synchronizacja z hostem…"))
                               : (!sunshine_status_.empty() ? sunshine_status_
-                                                           : std::wstring(tr(L"Po włączeniu dodaje skrót Launchme w Sunshine/Apollo. Pojedyncze gry dodasz we Właściwościach gry → Zapisy i Skróty."))),
+                                                           : std::wstring(tr(L"Po włączeniu dodaje skrót GAME STATION w Sunshine/Apollo. Pojedyncze gry dodasz we Właściwościach gry → Zapisy i Skróty."))),
             {}, settings_.sunshine_enabled});
         add({Id::sunshine_url, Control::text, tr(L"Adres Sunshine / Apollo"),
             tr(L"Adres hosta streamingowego, np. https://127.0.0.1:47990 (Moonlight)."),

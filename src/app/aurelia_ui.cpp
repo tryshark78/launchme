@@ -169,9 +169,9 @@ void Launcher::aureliaRows() {
                                tr(L"Sprawdź aktualizację"),
                                aurelia_helper_busy_ ? tr(L"Pobieranie…") : aurelia_version_);
             helper.locked = aurelia_helper_busy_;
-            if (support == aurelia::Support::outdated) helper.description = tr(L"Ta wersja Launchme wymaga Aurelii ") + pinned + tr(L" lub nowszej: gry nie uruchomią się przez starszą.");
-            else if (support == aurelia::Support::newer) helper.description = tr(L"Nowsza niż sprawdzona z Launchme: ") + pinned;
-            else if (!s.installed) helper.description = tr(L"Wersja sprawdzona z Launchme: ") + pinned;
+            if (support == aurelia::Support::outdated) helper.description = tr(L"Ta wersja GAME STATION wymaga Aurelii ") + pinned + tr(L" lub nowszej: gry nie uruchomią się przez starszą.");
+            else if (support == aurelia::Support::newer) helper.description = tr(L"Nowsza niż sprawdzona z GAME STATION: ") + pinned;
+            else if (!s.installed) helper.description = tr(L"Wersja sprawdzona z GAME STATION: ") + pinned;
         }
         if (aurelia_authenticated_ && s.installed) {
             auto& duplicates = add(A::duplicates, tr(L"Sprawdź zdublowane instalacje"));
@@ -318,7 +318,7 @@ void Launcher::aureliaPage(P page) {
             if (page == P::setup) {
                 app.aurelia_authenticated_ = aurelia::flag(reply.data, "logged_in"); app.aurelia_session_known_ = true;
                 app.aurelia_account_name_ = wideLenient(aurelia::text(reply.data, "account"));
-                app.aurelia_setup_status_ = app.settings_.aurelia != app.aurelia_active_ ? tr(L"Wymaga ponownego uruchomienia Launchme") : L"";
+                app.aurelia_setup_status_ = app.settings_.aurelia != app.aurelia_active_ ? tr(L"Wymaga ponownego uruchomienia GAME STATION") : L"";
             } else if (page == P::game) {
                 s.game.installed = aurelia::flag(reply.data, "available");
                 if (const auto* pinned = reply.data.get("pinned"); pinned && pinned->type == json::Value::Type::boolean) s.pinned = pinned->flag;
