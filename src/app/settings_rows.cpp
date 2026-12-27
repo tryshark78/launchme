@@ -590,6 +590,10 @@ void Launcher::buildSettingsRows() {
             ytdlp_row.locked = ytdlp_busy_;
             add(std::move(ytdlp_row));
         }
+        add({Id::game_music_clear, Control::action,
+             i18n::language()==i18n::Language::ru ? L"Очистить кэш музыки игр" : L"Clear game music cache",
+             i18n::language()==i18n::Language::ru ? L"Удалить автоматически загруженные треки. Свои файлы и выбранная музыка останутся." :
+                 L"Remove automatic downloads. Keep personal files and selected tracks."});
         pageRow(Page::videos, tr(L"Opcje filmów"),
                 settings_.steam_trailers ? std::wstring(tr(L"Opóźnienie, miejsce na zwiastuny i folder filmów.")) : std::wstring(tr(L"Opóźnienie i folder filmów.")),
                 std::to_wstring(video_delays[delay_index]) + tr(L" s"));

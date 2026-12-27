@@ -99,7 +99,7 @@ std::wstring oldName(const std::filesystem::path& file) { return file.wstring() 
 }
 
 bool allowedDownload(std::wstring_view url) {
-    return url.starts_with(L"https://github.com/uxandai/launchme/releases/download/") ||
+    return url.starts_with(L"https://github.com/tryshark78/launchme/releases/download/") ||
            url.starts_with(L"https://release-assets.githubusercontent.com/") ||
            url.starts_with(L"https://objects.githubusercontent.com/");
 }
@@ -124,12 +124,13 @@ std::optional<Release> parseRelease(std::string_view text) {
     if (const auto* draft = root->get("draft"); draft && draft->flag) return std::nullopt;
     if (const auto* pre = root->get("prerelease"); pre && pre->flag) return std::nullopt;
     auto tag = root->get("tag_name") ? root->get("tag_name")->stringOr() : std::string{};
-    if (tag.starts_with('v')) tag.erase(0, 1);
+    if (tag.starts_with("gs-")) tag.erase(0, 3);
+    else if (tag.starts_with('v')) tag.erase(0, 1);
     Release out;
     out.version = text_encoding::wideLenient(tag);
     if (!parts(out.version)) return std::nullopt;
     const auto page = root->get("html_url") ? root->get("html_url")->stringOr() : std::string{};
-    out.page = page.starts_with("https://github.com/uxandai/launchme/") ? text_encoding::wideLenient(page) : std::wstring(releases_page);
+    out.page = page.starts_with("https://github.com/tryshark78/launchme/") ? text_encoding::wideLenient(page) : std::wstring(releases_page);
     const auto body = root->get("body") ? root->get("body")->stringOr() : std::string{};
     out.notes = plainNotes(body);
 #ifdef _WIN32

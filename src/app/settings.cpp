@@ -579,7 +579,6 @@ void Launcher::settingsActivate() {
         openBulkCovers(std::move(games), true); // Starts at once: the row asked for exactly this.
         return;
     }
-    if (row.id == Id::screensaver_start) { startScreensaver(); return; } // Also while it is switched off: a preview.
     if (transferSetting(row)) return; // Kopia i przenoszenie (transfer.cpp).
     if (storageSettingsActivate(row)) return; // Pamięć masowa (storage.cpp).
     if (row.id == Id::notifications_open) { openNotificationCenter(); return; }

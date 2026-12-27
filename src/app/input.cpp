@@ -403,7 +403,8 @@ void Launcher::controllerInput(const PadReading& state) {
         controller_buttons_ = buttons;
         if (arrow && arrow != controller_direction_) playerKey(arrow);
         controller_direction_ = arrow;
-        if (pressed & XINPUT_GAMEPAD_A) playerKey(VK_RETURN);
+        if (player_edit_ && (pressed & XINPUT_GAMEPAD_START)) playerKey(keyboard_.open ? VK_F4 : VK_F5);
+        else if (pressed & XINPUT_GAMEPAD_A) playerKey(VK_RETURN);
         else if (pressed & XINPUT_GAMEPAD_B) playerKey(VK_ESCAPE);
         else if (pressed & XINPUT_GAMEPAD_X) playerKey(VK_F2);
         else if (pressed & XINPUT_GAMEPAD_Y) playerKey(VK_F3);

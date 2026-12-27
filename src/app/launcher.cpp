@@ -1085,8 +1085,7 @@ void Launcher::tick() {
         needs_paint = true;
     }
     audio_.update(dt);
-    // Screensaver (src/app/screensaver.cpp): starts after the idle period, then paints
-    // every frame while the window is watched; losing the foreground ends it.
+    // Only the manually opened visualizer can run. Idle time never starts a slideshow.
     updateScreensaver(now, dt);
     if (screensaverActive()) needs_paint = true;
     tickHomePreview(now, needs_paint);

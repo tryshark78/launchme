@@ -146,33 +146,7 @@ int LauncherUiTest::screensaver(HWND window) {
     app.settingsSetLevel(0.5f);
     app.saveSettings();
     if (std::abs(app.settings_.drawer.opacity - 0.49f) > 0.001f || std::abs(loadAppSettings().drawer.opacity - 0.49f) > 0.001f) return 806;
-    // Interfejs → "Wygaszacz ekranu": a tile whose page has four rows.
-    const int saver_category = static_cast<int>(settings_ui::Category::appearance);
-    app.settings_state_.selectCategory(saver_category);
-    app.buildSettingsRows();
-    using settings_ui::Id;
-    if (!app.revealSetting(Id::screensaver) || !app.settings_state_.at(settings_ui::Page::screensaver) || app.settings_rows_.size() != 4) return 807;
-    const auto saver_row = std::find_if(app.settings_rows_.begin(), app.settings_rows_.end(), [](const auto& row) { return row.id == Id::screensaver; });
-    if (saver_row == app.settings_rows_.end() || app.settings_rows_.end() - saver_row < 4) return 807;
-    const int base = static_cast<int>(saver_row - app.settings_rows_.begin());
-    if (std::wstring(tr(settings_ui::categories[saver_category].title)) != L"Interfejs" || base != 0 ||
-        app.settings_rows_[base].id != Id::screensaver || !app.settings_rows_[base].checked ||
-        app.settings_rows_[base + 1].id != Id::screensaver_style || app.settings_rows_[base + 1].value != L"Tła gier" || app.settings_rows_[base + 1].choices.size() != 2 ||
-        app.settings_rows_[base + 2].id != Id::screensaver_minutes || app.settings_rows_[base + 2].value != L"1 min" || app.settings_rows_[base + 2].choices.size() != 4 ||
-        app.settings_rows_[base + 3].id != Id::screensaver_start || app.settings_rows_[base + 3].title != L"Uruchom teraz") return 807;
-    app.settings_state_.enter(static_cast<int>(app.settings_rows_.size()));
-    app.settings_state_.selected[saver_category] = base; app.ensureSettingVisible();
-    if (!capture(L"settings-screensaver.png")) return 808;
-    // "Po czasie" picker: 5 min; "Styl" picker: Visualizer muzyki (no network: the runtime never started).
-    app.settings_state_.selected[saver_category] = base + 2;
-    app.settingsActivate(); app.settingsMove(2); app.settingsActivate();
-    app.settings_state_.selected[saver_category] = base + 1;
-    app.settingsActivate(); app.settingsMove(1); app.settingsActivate();
-    app.saveSettings();
-    const auto stored = loadAppSettings();
-    if (app.settings_.screensaver_minutes != 5 || stored.screensaver_minutes != 5 ||
-        stored.screensaver_style != AppSettings::ScreensaverStyle::visualizer || app.settings_rows_[base + 2].value != L"5 min" ||
-        app.settings_rows_[base + 1].value != L"Visualizer muzyki") return 809;
+    if (app.revealSetting(settings_ui::Id::screensaver)) return 807;
     {
         // The background lane takes covers and posters (posters first for poster tiles) before
         // landscapes, backgrounds and logos, whatever order they were queued in.
@@ -194,10 +168,9 @@ int LauncherUiTest::screensaver(HWND window) {
     app.settings_.screensaver_minutes = 1;
     app.buildSettingsRows();
 
-    // "Uruchom teraz" (Enter) starts it from Settings; Enter's release and character are not a wake.
-    app.settings_state_.selected[saver_category] = base + 3;
+    // Exercise the underlying manual renderer independently from AFK.
     const auto settings_state = app.settings_state_;
-    app.enterDown(false);
+    app.startScreensaver();
     if (!app.screensaverActive() || !app.settingsOpen() || !app.jobs_->quiet) return 811; // Downloads hold, posters aside.
     if (!app.screensaverInput(WM_CHAR, L'\r', 0) || !app.screensaverInput(WM_KEYUP, VK_RETURN, 0) ||
         !app.screensaverInput(WM_KEYDOWN, VK_RETURN, 1LL << 30) || !app.screensaverActive()) return 812;
@@ -208,7 +181,7 @@ int LauncherUiTest::screensaver(HWND window) {
     // Down arrow: ends it and is swallowed, like the main window procedure does.
     if (!key(VK_DOWN) || app.screensaverActive() || app.jobs_->quiet) return 815;
     if (!app.screensaverInput(WM_KEYDOWN, VK_DOWN, 1LL << 30) || !app.screensaverInput(WM_KEYUP, VK_DOWN, 0)) return 816;
-    if (!app.settingsOpen() || app.settings_state_.category != settings_state.category || app.settings_state_.row() != base + 3 ||
+    if (!app.settingsOpen() || app.settings_state_.category != settings_state.category || app.settings_state_.row() != settings_state.row() ||
         !app.settings_state_.options || app.settings_state_.editing) return 817;
     if (app.screensaverInput(WM_KEYDOWN, VK_DOWN, 0)) return 818; // The next press navigates again.
     // A right-click ends it without opening a menu on release; a mouse wheel ends it too.
@@ -256,7 +229,8 @@ int LauncherUiTest::screensaver(HWND window) {
     if (app.screensaverActive()) return 829;
     app.last_input_ = std::chrono::steady_clock::now() - 181s;
     app.tick();
-    if (!app.screensaverActive() || app.saver_.style != AppSettings::ScreensaverStyle::backgrounds) return 830;
+    if (app.screensaverActive()) return 830;
+    app.startScreensaver();
 
     // Game backgrounds: only the three games with a cached hero, shuffled, never twice in a row.
     if (!wait([&] { return app.saver_.scanned; }) || app.saver_.playlist.size() != 3 || app.saver_.games.contains("steam:9103")) return 831;

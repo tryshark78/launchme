@@ -15,8 +15,8 @@
 #include <vector>
 
 namespace updater {
-inline constexpr wchar_t latest_url[] = L"https://api.github.com/repos/uxandai/launchme/releases/latest";
-inline constexpr wchar_t releases_page[] = L"https://github.com/uxandai/launchme/releases";
+inline constexpr wchar_t latest_url[] = L"https://api.github.com/repos/tryshark78/launchme/releases/latest";
+inline constexpr wchar_t releases_page[] = L"https://github.com/tryshark78/launchme/releases";
 // Downloads only from the repository's releases and GitHub's asset storage it redirects to.
 bool allowedDownload(std::wstring_view url);
 

@@ -312,7 +312,6 @@ constexpr FlagSetting flag_settings[] = {
     {"glow_pulse", &AppSettings::glow_pulse},
     {"glow_trace", &AppSettings::glow_trace},
     {"cover_art_glow", &AppSettings::cover_art_glow},
-    {"screensaver", &AppSettings::screensaver},
     {"drmfree_background", &AppSettings::drm_background},
     {"tour_done", &AppSettings::tour_done},
     {"update_check", &AppSettings::update_check},

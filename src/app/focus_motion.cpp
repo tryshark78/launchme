@@ -161,6 +161,7 @@ void Launcher::animateWallpaperFocus(float dt, bool& needs_paint) {
         ? hover : current;
     const auto r = grid.choice(target, count, current);
     if (!frame.valid || frame.key != first) {
+        wallpaper_page_ = !frame.valid ? 0.f : first > frame.key ? 1.f : -1.f;
         frame.valid = true;
         frame.key = first;
         frame.box.snap(r.left, r.top, r.right, r.bottom);
@@ -168,6 +169,10 @@ void Launcher::animateWallpaperFocus(float dt, bool& needs_paint) {
         frame.box.step(r.left, r.top, r.right, r.bottom, dt, spring::glide);
         if (!frame.box.settled(r.left, r.top, r.right, r.bottom)) needs_paint = true;
         else frame.box.snap(r.left, r.top, r.right, r.bottom);
+    }
+    if (wallpaper_page_ != 0) {
+        wallpaper_page_ = std::copysign(std::max(0.f, std::abs(wallpaper_page_) - dt / .23f), wallpaper_page_);
+        needs_paint = true;
     }
 }
 

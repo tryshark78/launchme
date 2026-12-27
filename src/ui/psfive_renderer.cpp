@@ -3,6 +3,7 @@
 // clock), the row of square covers (drawn as the shelves' cards), its platform badge (black on
 // white) and name beside the focused tile, and low on the left the game's logo over frosted
 // "Graj" and "…" buttons.
+#include "../ui/player_editor.hpp"
 #include "renderer.hpp"
 #include "renderer_internal.hpp"
 #include "psfive_layout.hpp"
@@ -688,6 +689,38 @@ void Renderer::drawPlayers() {
         return true;
     };
     const float w=viewport_.width,h=viewport_.height;
+    if (context_->player_edit) {
+        if (context_->ps_style) drawStationSky();
+        brush(gray(.025f,context_->ps_style?.45f:1.f));
+        target_->FillRectangle(D2D1::RectF(0,0,w,h),solid_.Get());
+        const auto e = player_editor::layout(w,h);
+        const float cx=w*.5f, cy=e.center-1.6f*e.step, radius=e.step;
+        const int index=context_->player_focus;
+        const auto label=[&](const std::wstring& text,float y,IDWriteTextFormat* font,float tone) {
+            textLine(text,cx-e.half+10,y,2*e.half-20,font,gray(tone,1),DWRITE_TEXT_ALIGNMENT_CENTER);
+        };
+        label(index==int(names.size())?L"Новый профиль":L"Изменить профиль",e.center-3.35f*e.step,category_font_.Get(),1);
+        brush(gray(.3f,.6f));
+        const auto disk=D2D1::Ellipse(D2D1::Point2F(cx,cy),radius,radius);
+        target_->FillEllipse(disk,solid_.Get());
+        if (!avatar(index,cx,cy,radius,1)) drawStationSmile(target_.Get(),solid_.Get(),cx,cy,radius*.57f,1,1);
+        brush(gray(1,.7f));
+        target_->DrawEllipse(disk,solid_.Get(),1.5f);
+        const std::wstring rows[] = {context_->player_text.empty()?L"Ввести имя":context_->player_text,
+                                    L"Выбрать аватар",L"Сохранить",L"Отмена"};
+        const bool typing=context_->keyboard && context_->keyboard->open;
+        for (int i=0;i<(typing?1:4);++i) {
+            const bool focus=i==context_->player_field;
+            const float y=e.row(i), dy=e.step*.42f;
+            const auto card=D2D1::RoundedRect(D2D1::RectF(cx-e.half,y-dy,cx+e.half,y+dy),dy,dy);
+            brush(gray(1,focus?.97f:.10f));
+            target_->FillRoundedRectangle(card,solid_.Get());
+            label(rows[i],y,menu_font_.Get(),focus?.05f:1.f);
+        }
+        label(context_->player_error.empty()?std::to_wstring(context_->player_text.size())+L" / 20":context_->player_error,
+              e.center-.30f*e.step,settings_body_font_.Get(),.95f);
+        return;
+    }
     const float gap=context_->ps_style?station_cards::gap(w,h):std::min(290.f,w*.32f);
     if (context_->ps_style) {
         const auto& m=context_->station;
@@ -768,14 +801,9 @@ void Renderer::drawPlayers() {
                 drawStationSmile(target_.Get(),solid_.Get(),x,y,.575f*r,light,opacity);
             }
             auto name=i<0?std::wstring(L"Добавить"):names[i];
-            if(active && context_->player_edit) name=context_->player_text.empty()?L"Игрок "+std::to_wstring(idx+1):context_->player_text+L"│";
             caption(name,x,y+gap*station_cards::name,gap-12,psfive_name_font_.Get(),
                     labels*(1-hide)*std::lerp(i<0?.53f:.78f,1.f,light));
-            if (active && context_->player_edit) {
-                caption(L"Выбрать аватар",x,y+gap*station_cards::options,gap-12,menu_font_.Get(),labels);
-                caption(L"Сохранить",x,y+gap*.84f,gap-12,menu_font_.Get(),labels);
-            }
-            if (active && !m.power && !context_->player_edit && i>=0) {
+            if (active && !m.power && i>=0) {
                 const float a=labels*(1-hide)*focus;
                 drawControllerIcon(x-16,y-gap*.54f-16,32,gray(1,a));
                 caption(L"Изменить профиль",x,y+gap*station_cards::options,gap-12,menu_font_.Get(),a);
@@ -824,11 +852,9 @@ void Renderer::drawPlayers() {
             target_->FillRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(x-r*.39f,y+r*.09f,x+r*.39f,y+r*.40f),r*.16f,r*.16f),solid_.Get());
         }
         auto name=i<0?std::wstring(L"Добавить"):names[i];
-        if(active && context_->player_edit) name=context_->player_text.empty()?L"Игрок "+std::to_wstring(idx+1):context_->player_text+L"│";
         label(name,x,y+gap*.56f,gap-12,menu_font_.Get(),active?1.f:.74f);
     }
-    if (context_->player_edit || selected<count)
-        label(context_->player_edit?L"Выбрать аватар":L"Изменить профиль",w*.5f,h*.5f+gap*.69f,w-32,menu_font_.Get());
-    if (context_->player_edit) label(L"Сохранить",w*.5f,h*.5f+gap*.84f,w-32,menu_font_.Get());
+    if (selected<count)
+        label(L"Изменить профиль",w*.5f,h*.5f+gap*.69f,w-32,menu_font_.Get());
     if (!context_->player_error.empty()) label(context_->player_error,w*.5f,h*.92f,w-36,settings_body_font_.Get());
 }

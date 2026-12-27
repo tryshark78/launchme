@@ -24,9 +24,9 @@ const std::string suffix = "-win64.zip";
 const std::string suffix = "-x86_64.AppImage";
 #endif
 std::string release(const std::string& tag, const std::string& asset, const std::string& digest, const std::string& body, bool prerelease = false) {
-    return R"({"tag_name":")" + tag + R"(","html_url":"https://github.com/uxandai/launchme/releases/tag/)" + tag + R"(","draft":false,"prerelease":)" +
-           (prerelease ? "true" : "false") + R"(,"body":)" + body + R"(,"assets":[{"name":"notes.txt","browser_download_url":"https://github.com/uxandai/launchme/releases/download/x/notes.txt","size":3},
-           {"name":")" + asset + R"(","browser_download_url":"https://github.com/uxandai/launchme/releases/download/)" + tag + "/" + asset +
+    return R"({"tag_name":")" + tag + R"(","html_url":"https://github.com/tryshark78/launchme/releases/tag/)" + tag + R"(","draft":false,"prerelease":)" +
+           (prerelease ? "true" : "false") + R"(,"body":)" + body + R"(,"assets":[{"name":"notes.txt","browser_download_url":"https://github.com/tryshark78/launchme/releases/download/x/notes.txt","size":3},
+           {"name":")" + asset + R"(","browser_download_url":"https://github.com/tryshark78/launchme/releases/download/)" + tag + "/" + asset +
            R"(","size":128219855,"digest":")" + digest + R"("}]})";
 }
 std::string text(const std::filesystem::path& file) {
@@ -54,9 +54,11 @@ bool zip(const std::filesystem::path& file, const std::vector<std::pair<std::str
 int releases() {
     const std::string notes = R"("### Install\n\n1. Download the zip.\n\n### New\n\n- **Achievement card** (*Details*): a [larger](https://x.test) icon.\n  - Nested `code`.\n\n### Fixes\n\n- Something.\n\nSHA-256: `)" + hash + R"(`\n")";
     const auto parsed = parseRelease(release("v0.1.8", "launchme-0.1.8" + suffix, "sha256:" + hash, notes));
+    CHECK(parseRelease(release("gs-0.1.0", "launchme-0.1.0" + suffix, "sha256:" + hash, notes)));
     CHECK(parsed && parsed->version == L"0.1.8" && parsed->package_size == 128219855 && parsed->sha256 == hash);
-    CHECK(parsed->package_url == L"https://github.com/uxandai/launchme/releases/download/v0.1.8/launchme-0.1.8" + std::wstring(suffix.begin(), suffix.end()));
-    CHECK(parsed->page == L"https://github.com/uxandai/launchme/releases/tag/v0.1.8");
+    CHECK(!allowedDownload(L"https://github.com/uxandai/launchme/releases/download/v1/a.zip"));
+    CHECK(parsed->package_url == L"https://github.com/tryshark78/launchme/releases/download/v0.1.8/launchme-0.1.8" + std::wstring(suffix.begin(), suffix.end()));
+    CHECK(parsed->page == L"https://github.com/tryshark78/launchme/releases/tag/v0.1.8");
     CHECK(parsed->notes == L"New\n\n\u2022 Achievement card (Details): a larger icon.\n  \u2022 Nested code.\n\nFixes\n\n\u2022 Something.");
     // No digest on the asset: the notes' own line; neither: no update to offer.
     CHECK(parseRelease(release("v0.1.8", "launchme-0.1.8" + suffix, "", notes))->sha256 == hash);
@@ -66,19 +68,19 @@ int releases() {
     CHECK(!parseRelease(release("nightly", "launchme-nightly" + suffix, "sha256:" + hash, notes)) && !parseRelease("not json") && !parseRelease("{}"));
 #ifdef _WIN32
     // The installer beside the package, for a system-wide install: only with its own digest.
-    const std::string setup = R"({"name":"launchme-0.1.8-win64-setup.exe","browser_download_url":"https://github.com/uxandai/launchme/releases/download/v0.1.8/launchme-0.1.8-win64-setup.exe","size":4096,"digest":)";
+    const std::string setup = R"({"name":"launchme-0.1.8-win64-setup.exe","browser_download_url":"https://github.com/tryshark78/launchme/releases/download/v0.1.8/launchme-0.1.8-win64-setup.exe","size":4096,"digest":)";
     auto both = release("v0.1.8", "launchme-0.1.8" + suffix, "sha256:" + hash, notes);
     both.replace(both.find(R"("assets":[)"), 10, R"("assets":[)" + setup + R"("sha256:)" + hash + R"("},)");
     const auto with_setup = parseRelease(both);
     CHECK(with_setup && with_setup->sha256 == hash && with_setup->installer_size == 4096 && with_setup->installer_sha256 == hash);
-    CHECK(with_setup->installer_url == L"https://github.com/uxandai/launchme/releases/download/v0.1.8/launchme-0.1.8-win64-setup.exe");
+    CHECK(with_setup->installer_url == L"https://github.com/tryshark78/launchme/releases/download/v0.1.8/launchme-0.1.8-win64-setup.exe");
     both = release("v0.1.8", "launchme-0.1.8" + suffix, "sha256:" + hash, notes);
     both.replace(both.find(R"("assets":[)"), 10, R"("assets":[)" + setup + R"(""},)");
     CHECK(parseRelease(both) && parseRelease(both)->installer_url.empty()); // The notes' hash is the ZIP's, not the installer's.
     CHECK(parsed->installer_url.empty());
 #endif
-    CHECK(allowedDownload(L"https://github.com/uxandai/launchme/releases/download/v1/a.zip") && allowedDownload(L"https://release-assets.githubusercontent.com/x"));
-    CHECK(!allowedDownload(L"https://github.com/other/launchme/releases/download/v1/a.zip") && !allowedDownload(L"http://github.com/uxandai/launchme/releases/download/"));
+    CHECK(allowedDownload(L"https://github.com/tryshark78/launchme/releases/download/v1/a.zip") && allowedDownload(L"https://release-assets.githubusercontent.com/x"));
+    CHECK(!allowedDownload(L"https://github.com/other/launchme/releases/download/v1/a.zip") && !allowedDownload(L"http://github.com/tryshark78/launchme/releases/download/"));
     CHECK(newer(L"0.1.10", L"0.1.9") && newer(L"1.0.0", L"0.9.9") && !newer(L"0.1.7", L"0.1.7") && !newer(L"0.1.6", L"0.1.7"));
     CHECK(!newer(L"0.1.8", L"") && !newer(L"0.1", L"0.0.1") && !newer(L"0.1.8-beta", L"0.1.7"));
     return 0;

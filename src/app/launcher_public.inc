@@ -2,6 +2,9 @@
     ~Launcher();
     std::vector<std::wstring> players_{L"Игрок 1"};
     int player_ = 0, player_focus_ = 0;
+    int player_field_ = 0;
+    std::wstring player_before_keyboard_;
+    float wallpaper_page_ = 0;
     bool player_picker_ = false, player_edit_ = false, player_chosen_ = false;
     std::wstring player_text_, player_error_;
     ImageBytes player_avatars_[8], player_draft_;

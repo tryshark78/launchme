@@ -6,6 +6,7 @@
 using settings_ui::Control;
 
 bool Launcher::textFieldActive() const {
+    if (player_picker_ && player_edit_) { return true; }
     if (aurelia_ui_.open) return aureliaTyping();
     if (friendChatTyping() && topDialog() == Modal::none) return true; // The drawer's conversation.
     return (libraryDialogOpen() && library_dialog_.textField() && library_dialog_.focus == -2) ||
@@ -65,6 +66,13 @@ void Launcher::keyboardMove(int dx, int dy) {
 }
 
 void Launcher::keyboardPress(const osk::Key& key) {
+    if (player_picker_ && player_edit_ && (key.kind == osk::Kind::character || key.kind == osk::Kind::space)) {
+        if (player_text_.size() < 20) player_text_ += key.kind == osk::Kind::space ? L' ' : osk::typed(keyboard_, key.character);
+        keyboard_.shift = false;
+        player_error_.clear();
+        InvalidateRect(hwnd_, nullptr, FALSE);
+        return;
+    }
     switch (key.kind) {
     case osk::Kind::character:
         onCharacter(osk::typed(keyboard_, key.character));
@@ -90,6 +98,7 @@ void Launcher::keyboardPress(const osk::Key& key) {
 
 // Backspace as on a physical keyboard, per field.
 void Launcher::keyboardBackspace() {
+    if (player_picker_ && player_edit_) { if (!player_text_.empty()) player_text_.pop_back(); return; }
     if (aureliaTyping()) { aureliaKey(VK_BACK, false); return; }
     if (friendChatTyping()) { if (!friend_chat_.input.empty()) friendChatKey(VK_BACK, false); return; }
     if (libraryDialogOpen()) libraryDialogKey(VK_BACK, false);
@@ -105,6 +114,7 @@ void Launcher::keyboardBackspace() {
 // Enter would start the first result, so they only hide the keyboard.
 void Launcher::keyboardDone() {
     closeKeyboard();
+    if (player_picker_ && player_edit_) { player_field_ = 2; return; }
     if (aureliaTyping()) { aureliaSubmit(); return; }
     if (friendChatTyping()) { friendChatSend(); return; }
     if (metadataOpen()) { if (desktop_meta_.find.open) metaFindSearch(); return; } // Znajdź searches; a field keeps its text (Zapisz saves them all).
@@ -135,6 +145,7 @@ void Launcher::keyboardCaret(int amount) {
 }
 
 size_t Launcher::keyboardPreviewCaret() const {
+    if (player_picker_ && player_edit_) { return player_text_.size(); }
     if (aureliaTyping()) return aurelia_ui_.input.size();
     if (friendChatTyping()) return friend_chat_.input.size();
     if (customEditorOpen() && custom_game_ui::field(custom_editor_.focus) >= 0) return custom_editor_.caret;
@@ -150,6 +161,7 @@ size_t Launcher::keyboardPreviewCaret() const {
 // per entry: hidden with X it stays hidden until the field is left and entered again. Forms
 // with several fields and prefilled searches (game editor, artwork, RAWG) wait for X.
 void Launcher::autoKeyboard() {
+    if (player_picker_) return;
     if (desktop_mode_) { text_field_shown_ = textFieldActive(); return; } // No on-screen keyboard in the desktop window.
     const bool field = textFieldActive();
     const bool entered = field && !text_field_shown_;
@@ -164,6 +176,7 @@ void Launcher::autoKeyboard() {
 }
 
 std::wstring Launcher::keyboardPreview() const {
+    if (player_picker_ && player_edit_) { return player_text_; }
     if (aureliaTyping()) return aurelia_ui_.input;
     if (friendChatTyping()) return friend_chat_.input;
     if (libraryDialogOpen()) return library_dialog_.input;

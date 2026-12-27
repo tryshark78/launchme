@@ -231,6 +231,8 @@ struct ViewContext {
     const std::vector<std::wstring>* players = nullptr;
     std::wstring player_name, player_text, player_error;
     int player_focus = 0;
+    int player_field = 0;
+    float wallpaper_page = 0;
     bool player_edit = false, ps_style = false, player_motion = false;
     const ImageBytes* player_avatars = nullptr;
     ImageBytes player_draft, explore_capture, explore_recent;

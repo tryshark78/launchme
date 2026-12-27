@@ -399,6 +399,15 @@ void Renderer::paint(const std::vector<GameCard>& cards, size_t selected, bool s
         if (context.players) {
             target_->SetTransform(D2D1::Matrix3x2F::Scale(viewport_.scale, viewport_.scale));
             drawPlayers();
+            if (context.player_edit && context.keyboard) {
+                const osk::Layout layout{viewport_.width,viewport_.height};
+                const float fit=std::min(1.f,viewport_.width/(layout.panelWidth()+24));
+                const auto pivot=D2D1::Point2F(viewport_.width*.5f,viewport_.height);
+                target_->SetTransform(D2D1::Matrix3x2F::Scale(fit,fit,pivot) *
+                                      D2D1::Matrix3x2F::Scale(viewport_.scale,viewport_.scale));
+                drawKeyboard();
+                target_->SetTransform(D2D1::Matrix3x2F::Scale(viewport_.scale,viewport_.scale));
+            }
             if(context.power_menu>=0 || context.exit_prompt>=0) drawExitPrompt();
         }
         if (context.boot_video_alpha > 0.001f) drawBootVideo(context.boot_video_alpha, context.boot_video_fill, context.boot_video_color);

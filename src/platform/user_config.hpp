@@ -477,7 +477,7 @@ struct AppSettings {
     TileEntrance tile_entrance = TileEntrance::grow;
     // Screensaver (src/app/screensaver.cpp): cached game artwork / cached music visualizer after an idle period.
     enum class ScreensaverStyle { backgrounds, visualizer };
-    bool screensaver = true;
+    bool screensaver = false;
     ScreensaverStyle screensaver_style = ScreensaverStyle::backgrounds;
     int screensaver_minutes = 1; // 1, 3, 5 or 10.
     // Tryb TV: use Q / E in place of PgUp / PgDn for categories, tabs and pages (disables library type-ahead search).

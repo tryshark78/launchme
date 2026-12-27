@@ -34,7 +34,7 @@ std::filesystem::path moduleFolder() {
 #endif
 bool localBuild(const std::filesystem::path& directory) {
     std::error_code ec;
-    const bool marked = std::filesystem::exists((directory.empty() ? moduleFolder() : directory) / L"launchme.local-build", ec);
+    const bool marked = std::filesystem::exists((directory.empty() ? moduleFolder() : directory) / L"launchme.disable-updates", ec);
     return marked || static_cast<bool>(ec);
 }
 std::wstring megabytes(uint64_t bytes) { return std::to_wstring((bytes + 512 * 1024) / (1024 * 1024)); }
@@ -172,7 +172,7 @@ void Launcher::updateFound(uint32_t generation, std::optional<updater::Release> 
         if (manual) showNotification(NotificationKind::error, tr(L"Nie udało się sprawdzić aktualizacji"), tr(L"GitHub nie odpowiada. Spróbuj później."), 0, {NoticeTarget::Action::updates});
     } else if (release && updater::newer(release->version, app_version_)) {
         const auto version = release->version;
-        // Report upstream releases without offering a package that drops local changes.
+        // Report releases without offering a package that drops local changes.
         if (localBuild(update_app_dir_)) {
             update_.available.reset();
             update_.files.clear();

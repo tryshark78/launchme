@@ -757,9 +757,15 @@ void Renderer::drawWallpaperGrid(const settings_ui::Row& item,int current,int ho
              category_font_.Get(),gray(1,ease));
     textLine(std::to_wstring(current+1)+L" / "+std::to_wstring(count),panel.right-134,panel.top+39,110,
              settings_body_font_.Get(),gray(.85f,ease),DWRITE_TEXT_ALIGNMENT_TRAILING);
+    if (first >= end) return;
+    // The title and counter stay fixed while the incoming page settles.
+    const float page=context_->wallpaper_page;
+    const float offset=page*page*page;
+    ease*=1.f-.92f*std::abs(offset);
+    const float y=(1-ease)*12+offset*std::min(104.f,grid.height*.1f);
+    target_->PushAxisAlignedClip(D2D1::RectF(panel.left,panel.top+70,panel.right,panel.bottom),D2D1_ANTIALIAS_MODE_ALIASED);
     for(int i=first;i<end;++i){
         auto r=grid.choice(i,count,current);
-        const float y=(1-ease)*16;
         r.top+=y; r.bottom+=y;
         fill(r,.16f,1,6);
         if(auto* image=wallpaperThumb(i,item.choices[i])) fillImage(*image,box(r),6,ease,false,nullptr);
@@ -772,13 +778,12 @@ void Renderer::drawWallpaperGrid(const settings_ui::Row& item,int current,int ho
             desktopGlyph(L'\xE73E',r.left+20,r.top+20,16,gray(1,ease));
         }
     }
-    if (first >= end) return;
     auto r = grid.choice(hover >= first && hover < end ? hover : current, count, current);
     if (context_->wallpaper_glide) {
         const auto& b = *context_->wallpaper_glide;
         r = {b.left, b.top, b.right, b.bottom};
     }
-    const float y = (1-ease)*16;
     brush(gray(1,ease));
     target_->DrawRoundedRectangle(D2D1::RoundedRect(box({r.left-2,r.top+y-2,r.right+2,r.bottom+y+2}),8,8),solid_.Get(),3);
+    target_->PopAxisAlignedClip();
 }

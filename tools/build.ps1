@@ -39,8 +39,6 @@ if ($Test) {
     Invoke-BuildTool $cmake @('--build', $work, '--config', 'Release', '--target', 'launchme', '--parallel')
 }
 Invoke-BuildTool $cmake @('--install', $work, '--config', 'Release', '--component', 'Runtime', '--prefix', $runtime)
-# This build contains local features absent from the upstream binary.
-Set-Content -LiteralPath (Join-Path $runtime 'launchme.local-build') -Encoding Ascii -Value 'Update by merging upstream sources and rebuilding.'
 # Extras built only on this machine (local/CMakeLists.txt); installs nothing without them.
 Invoke-BuildTool $cmake @('--install', $work, '--config', 'Release', '--component', 'Local', '--prefix', $runtime)
 "Ready: $(Join-Path $runtime 'launchme.exe')"

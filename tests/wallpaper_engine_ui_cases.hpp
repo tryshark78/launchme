@@ -74,6 +74,16 @@ int LauncherUiTest::wallpaperEngine(HWND window) {
                 for (int n=0;n<40;++n) app.animateWallpaperFocus(.016f, redraw);
                 if (!frame.settled(finish.left,finish.top,finish.right,finish.bottom)) return 4498;
                 if (!capture(pass ? L"finished-desktop.png" : L"finished-tv.png")) return 4499;
+                if (count > grid.visibleChoices()) {
+                    app.settings_state_.choice=grid.visibleChoices();
+                    app.animateWallpaperFocus(.040f,redraw);
+                    if (app.wallpaper_page_<=0 || !capture(pass?L"page-desktop.png":L"page-tv.png")) return 4500;
+                    app.settings_state_.choice=0;
+                    app.animateWallpaperFocus(.040f,redraw);
+                    if (app.wallpaper_page_>=0) return 4501;
+                    app.animateWallpaperFocus(.3f,redraw);
+                    if (app.wallpaper_page_!=0) return 4502;
+                }
                 app.settings_preview_.focus(-1,GetTickCount64());
                 app.settings_state_.choice = target;
                 app.settings_.screen_transitions = false;

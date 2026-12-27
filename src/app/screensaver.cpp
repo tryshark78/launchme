@@ -255,12 +255,7 @@ void Launcher::updateScreensaver(std::chrono::steady_clock::time_point now, floa
     const bool watched = windowWatched();
     if (watched && !saver_watched_) last_input_ = now; // Back in front: the idle period starts over.
     saver_watched_ = watched;
-    if (!saver_.active) {
-        const screensaver::Conditions conditions{settings_.screensaver, watched, anyActiveSession() || pending_launch_ || launchAnimationActive(),
-                                                 textEntry() || tour_.open || libraryDialogOpen(), now - last_input_, settings_.screensaver_minutes};
-        if (screensaver::shouldStart(conditions)) startScreensaver();
-        return;
-    }
+    if (!saver_.active) return; // Only the manually opened music visualizer runs here.
     // Only while someone can see it: another window in front (a game, Alt+Tab) ends it.
     if (!watched || anyActiveSession()) { stopScreensaver(false); return; }
     saver_.time += dt;

@@ -1,27 +1,44 @@
 ![GAME STATION](docs/branding/readme-banner.svg)
 
-**[Download for Windows](https://github.com/tryshark78/launchme/releases/latest)** · **[Sound packs](#sound-packs)** · **[Architecture](docs/ARCHITECTURE.md)**
+# GAME STATION · 0.1.0
 
-GAME STATION is a community fork of [uxandai/launchme](https://github.com/uxandai/launchme) based on 0.9.16.
-It keeps the original portal icon and profile format.
+**[Скачать для Windows x64](https://github.com/tryshark78/launchme/releases/latest)**　/　[Что нового](changelog/0.1.0.md)　/　[Профили](docs/LOCAL_PLAYERS.md)　/　[Звуковые паки](#sound-packs)　/　[Сборка](#building)
 
-A console-style game launcher for Windows 10/11, made for a gamepad: Steam, GOG, Epic, EA, Battle.net, Ubisoft,
-Amazon, Xbox, itch.io, DRM-free folders, emulators and your own programs in one library. Native C++20 (Win32, Direct2D),
-no HTML UI. English, Polish, Brazilian Portuguese, Spanish, German, French and Russian.
+Одна библиотека для ПК и телевизора. Выберите профиль, пролистайте игры с геймпада и задержитесь на плитке на две секунды, чтобы увидеть фон и услышать музыку игры.
 
-> **Linux: highly experimental (WIP)**, built from the same sources, with Proton/Wine for Windows games.
-> See [Linux](#linux-highly-experimental-wip).
+![Выбор профиля в GAME STATION](docs/screenshots/gs-welcome.png)
 
-![PSfive home layout](docs/screenshots/psfive.jpg)
+## PSfive
 
-| | |
+**Полностью нативная поддержка темы PS5 (PSfive)** на Windows. Лента игр, экран профилей, эффекты фона и меню отрисовываются на C++20 с помощью Win32, Direct2D и DirectWrite. Для темы не нужен браузер. Wallpaper Engine подключается по желанию.
+
+| Редактор профиля | Экранная клавиатура |
 | --- | --- |
-| ![Desktop window](docs/screenshots/desktop.jpg) **Desktop window** | ![Settings in the desktop window](docs/screenshots/desktop-settings.jpg) **Settings** |
-| ![XMB home layout](docs/screenshots/xmb.jpg) **XMB** | ![Metro home layout](docs/screenshots/metro.jpg) **Metro** |
-| ![Game details](docs/screenshots/game-details.jpg) **Game details** | ![TV mode layouts](docs/screenshots/layouts.jpg) **TV mode layouts** |
-| ![List+ library view](docs/screenshots/list-plus.jpg) **List+** | ![Coverflow library view](docs/screenshots/coverflow.jpg) **Coverflow** |
-| ![Search anywhere](docs/screenshots/search.jpg) **Search** | ![Widgets drawer](docs/screenshots/widgets.jpg) **Widgets** |
-| ![Glance news hub](docs/screenshots/glance.jpg) **Glance** | ![AI companion](docs/screenshots/companion.jpg) **AI companion** |
+| ![Имя и аватар](docs/screenshots/gs-edit-profile.png) | ![Ввод с геймпада](docs/screenshots/gs-player-keyboard.png) |
+
+### Первые пять минут
+
+1. Распакуйте весь архив `launchme-0.1.0-win64.zip` в доступную для записи папку. Запустите `launchme.exe`.
+2. Выберите «Добавить». Нажмите A в поле имени, введите ник и подтвердите кнопкой «Готово». Выберите аватар и сохраните профиль.
+3. Откройте настройки интерфейса в ТВ-режиме и выберите PSfive. В разделе «Интеграции» укажите папки Eden, DS4Windows, BetterJoy и Wallpaper Engine, если пользуетесь ими.
+4. В разделе «Медиа и данные» включите музыку игр. Кнопка «Очистить кэш музыки игр» удаляет автоматически скачанные треки. Личные файлы и музыка, выбранная вручную, сохраняются.
+
+<details>
+<summary>Посмотреть настройки PSfive</summary>
+
+![Разделы настроек в ТВ-режиме](docs/screenshots/gs-station-settings.png)
+
+</details>
+
+### Обновления
+
+Начиная с 0.1.0 лаунчер проверяет релизы [tryshark78/launchme](https://github.com/tryshark78/launchme/releases). В разделе «Система» можно запустить проверку вручную. Перед установкой сверяется SHA-256 архива.
+
+**Переход с 0.9.21 и более ранних сборок.** Нумерация GAME STATION начата заново. Один раз установите архив вручную в новую папку. Профили и настройки в `%LOCALAPPDATA%\Launchme` сохраняются. Перед переходом сделайте их резервную копию.
+
+## English
+
+GAME STATION is a community fork of [uxandai/launchme](https://github.com/uxandai/launchme). It brings a native PSfive TV interface and a desktop library to Windows 10/11. Version 0.1.0 starts a new release series. Install it manually once to switch to this repository’s update channel.
 
 ## Features
 
@@ -54,12 +71,11 @@ no HTML UI. English, Polish, Brazilian Portuguese, Spanish, German, French and R
 | Reorder a TV tile after selecting *Move* | ← / →, Enter to save, Esc to cancel | Left / Right, A to save, B to cancel |
 | Go back from the first option on a nested settings page | ↑ then Enter, or Esc | Up then A, or B |
 | Clear recent TV searches | Select *Clear search history* and confirm with Enter | Select and confirm with A |
-| Screensaver: open the shown game / step through games | Enter / ← → or PgUp PgDn | A / LB RB |
 | Soundtrack Player playback | Space (play/pause), PgUp / PgDn (prev/next track), Ctrl+F (search) | X (play/pause), LB / RB (prev/next), Y (search) |
 
 ## Sound packs
 
-**Каталог звуковых паков / Sound pack downloads** — `<blank>` · сайт готовится / coming soon.
+Каталог паков готовится. Пока можно импортировать собственную папку со звуками.
 
 Распакуйте архив и откройте **Настройки → Звук → Звуки интерфейса → Импортировать пак**.
 Выберите папку с файлом `focus.wav`. Лаунчер скопирует звуки в профиль и сразу выберет пак.
@@ -83,7 +99,7 @@ The folder name becomes the set name. The importer accepts WAV, MP3 and FLAC for
 ## Download
 
 Download the portable Windows x64 ZIP from [Releases](https://github.com/tryshark78/launchme/releases/latest).
-Extract the whole folder and start `launchme.exe`. Keep the assets, plugin packages and `launchme.local-build` together.
+Extract the whole folder and start `launchme.exe`. Keep the assets and plugin packages beside the executable.
 Settings, keys and caches live in `%LOCALAPPDATA%\Launchme`
 (Linux: `~/.local/share/launchme`; any folder with `LAUNCHME_CONFIG_DIR`).
 

@@ -33,9 +33,9 @@ int LauncherUiTest::updates(HWND window) {
     const auto size = std::filesystem::file_size(package);
     std::string answer_digest = sha;
     const auto release = [&](const std::string& tag) {
-        return R"({"tag_name":"v)" + tag + R"(","html_url":"https://github.com/uxandai/launchme/releases/tag/v)" + tag +
+        return R"({"tag_name":"v)" + tag + R"(","html_url":"https://github.com/tryshark78/launchme/releases/tag/v)" + tag +
                R"(","body":"### Install\n\n1. Unpack.\n\n### New\n\n- **Achievement card**: name, date and rarity.\n\nSHA-256: `x`\n","assets":[{"name":"launchme-)" + tag +
-               R"(-win64.zip","browser_download_url":"https://github.com/uxandai/launchme/releases/download/v)" + tag + "/launchme-" + tag +
+               R"(-win64.zip","browser_download_url":"https://github.com/tryshark78/launchme/releases/download/v)" + tag + "/launchme-" + tag +
                R"(-win64.zip","size":)" + std::to_string(size) + R"(,"digest":"sha256:)" + answer_digest + R"("}]})";
     };
 
@@ -99,11 +99,11 @@ int LauncherUiTest::updates(HWND window) {
     if (!pump(settled) || app.updateAvailable() || !app.notifications_.empty()) return 9204;
     // A local build can check for releases but never exposes the binary installer.
     latest = "0.1.8";
-    if (!atomic_file::write(app_dir / L"launchme.local-build", std::string("local"))) return 9290;
+    if (!atomic_file::write(app_dir / L"launchme.disable-updates", std::string("local"))) return 9290;
     app.updateAction();
     if (!pump(settled) || app.updateAvailable() || app.update_.available || app.update_.phase != Phase::idle ||
         app.notifications_.empty()) return 9291;
-    std::filesystem::remove(app_dir / L"launchme.local-build");
+    std::filesystem::remove(app_dir / L"launchme.disable-updates");
     app.notifications_.clear();
     app.update_.announced.clear();
     if (asked != 2) return 9292;

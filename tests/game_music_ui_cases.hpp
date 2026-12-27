@@ -1,3 +1,4 @@
+#include "../src/store/music_cleanup.hpp"
 // Included after LauncherUiTest: Game music settings toggle, mutual exclusion with game videos
 // and store trailers, unconditional Launchme menu music suppression, audio row notice and persistence.
 int LauncherUiTest::gameMusic(HWND window) {
@@ -32,6 +33,19 @@ int LauncherUiTest::gameMusic(HWND window) {
         return true;
     };
 
+    if (rowOf(Id::game_music_clear)<0) return 9191;
+    {
+        const auto dir=userConfigDirectory() / "cleanup-test";
+        std::filesystem::create_directories(dir);
+        for (const auto* key : {"auto", "chosen", "custom"}) {
+            std::ofstream(dir/(std::string(key)+".m4a"))<<"fixture";
+        }
+        game_music::writeTrack(dir,"auto",{"itunes",{},L"test",false});
+        game_music::writeTrack(dir,"chosen",{"youtube","12345678901",L"test",true});
+        auto result=game_music::clearAutomaticTracks(dir);
+        if (result.failed || result.removed!=1 || std::filesystem::exists(dir/"auto.m4a") ||
+            !std::filesystem::exists(dir/"custom.m4a") || !std::filesystem::exists(dir/"chosen.m4a")) return 9192;
+    }
     const int trailers_idx = rowOf(Id::steam_trailers);
     const int music_idx = rowOf(Id::game_music);
     if (trailers_idx < 0 || music_idx != trailers_idx + 1) return 9102;

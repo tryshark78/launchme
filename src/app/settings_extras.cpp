@@ -3,6 +3,7 @@
 // details, the large game menu and Metro's light theme.
 #include "launcher.hpp"
 #include "integration_folders.hpp"
+#include "../store/music_cleanup.hpp"
 #include "../library/steam.hpp"
 #include "../platform/file_dialog.hpp"
 #include "../artwork/wallpaper_sources.hpp"
@@ -502,6 +503,26 @@ bool Launcher::settingsExtraActivate(const Row& row) {
         return true;
     }
     if (row.id == Id::screenshots_open) { openScreenshots(); return true; }
+    if (row.id == Id::game_music_clear) {
+        cancelGameMusicPrefetch();
+        stopGameMusic(true);
+        work_.start([alive=alive_,hwnd=hwnd_,folder=game_music::musicFolder(userConfigDirectory())] {
+            auto result = game_music::clearAutomaticTracks(folder);
+            if (!alive->load()) return;
+            auto msg = std::make_unique<RemoteMessage>();
+            msg->run = [result](Launcher& app) {
+                const bool ru=i18n::language()==i18n::Language::ru;
+                app.showNotification(result.failed ? NotificationKind::error : NotificationKind::download,
+                    ru ? L"Кэш музыки игр" : L"Game music cache",
+                    std::wstring(ru ? L"Удалено треков: " : L"Removed tracks: ") + std::to_wstring(result.removed) +
+                    (result.failed ? (ru ? L". Некоторые файлы недоступны" : L". Some files unavailable") : L""));
+                if (app.settingsOpen()) app.buildSettingsRows();
+                InvalidateRect(app.hwnd_,nullptr,FALSE);
+            };
+            if (PostMessageW(hwnd, remote_message, 0, reinterpret_cast<LPARAM>(msg.get()))) msg.release();
+        });
+        return true;
+    }
     if (row.id == Id::game_music_ytdlp) {
         if (!ytdlp_busy_) installGameMusicYtDlp(false);
         audio_.context();

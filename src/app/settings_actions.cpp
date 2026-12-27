@@ -127,11 +127,6 @@ void Launcher::settingsChoose(const Row& row) {
             settings_.boot_file = sound_files_[static_cast<size_t>(settings_state_.choice - builtin)];
         requestSound(SoundCue::boot, settings_.boot_sound, true);
     }
-    else if (row.id == Id::screensaver_style) {
-        settings_.screensaver_style = static_cast<AppSettings::ScreensaverStyle>(std::clamp(settings_state_.choice, 0, 1));
-    }
-    else if (row.id == Id::screensaver_minutes)
-        settings_.screensaver_minutes = screensaver::minute_choices[std::clamp<size_t>(settings_state_.choice, 0, screensaver::minute_choices.size() - 1)];
     else if (row.id == Id::ui_accent) settings_.ui_accent_rgb = choice.color;
     else if (row.id == Id::button_color) settings_.button_rgb = choice.color;
     else if (row.id == Id::exit_color) settings_.exit_color_rgb = choice.color;
@@ -408,7 +403,6 @@ void Launcher::settingsToggle(const Row& row) {
         settings_.console_colors = !settings_.console_colors;
         settingsChanged(); audio_.context(); return; // Visual only: no shelf rebuild.
     }
-    else if (row.id == Id::screensaver) settings_.screensaver = !settings_.screensaver; // Shelves rebuild: poster prefetch.
     else if (row.id == Id::input_hints) {
         settings_.input_hints = !settings_.input_hints;
         settingsChanged(); audio_.context(); return; // Visual only.

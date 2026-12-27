@@ -57,6 +57,7 @@ void Launcher::paint(bool overlay) {
         context.players = &players_;
         context.player_focus = player_focus_;
         context.player_edit = player_edit_;
+        context.player_field = player_field_;
         context.player_text = player_text_;
         context.player_error = player_error_;
     }
@@ -336,6 +337,7 @@ void Launcher::paint(bool overlay) {
     }
     context.settings_hover_badge = settings_hover_badge_;
     if (wallpaper_glide_.valid && settings_.screen_transitions && settingsPicking()) {
+        context.wallpaper_page = wallpaper_page_;
         const auto& b = wallpaper_glide_.box;
         context.wallpaper_glide = ViewContext::GlideBox{b.left.value, b.top.value, b.right.value, b.bottom.value};
     }

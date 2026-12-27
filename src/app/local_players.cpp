@@ -1,3 +1,4 @@
+#include "../ui/player_editor.hpp"
 #include "launcher.hpp"
 #include "../ui/station_cards.hpp"
 #include "launcher_internal.hpp"
@@ -189,7 +190,33 @@ void Launcher::playerKey(int k) {
         return;
     }
     if (player_edit_) {
-        if (k==VK_F2 || k==VK_F3) { chooseAvatar(); return; }
+        if (keyboard_.open) {
+            if (k == VK_ESCAPE) { player_text_ = player_before_keyboard_; closeKeyboard(); }
+            else if (k == VK_F4) keyboardDone();
+            else if (k == VK_BACK || k == VK_F2) keyboardBackspace();
+            else if (k == VK_F3) keyboard_.shift = !keyboard_.shift;
+            else if (k == VK_RETURN) keyboardPress(osk::focused(keyboard_));
+            else if (k >= VK_LEFT && k <= VK_DOWN)
+                keyboardMove((k == VK_RIGHT) - (k == VK_LEFT), (k == VK_DOWN) - (k == VK_UP));
+            InvalidateRect(hwnd_, nullptr, FALSE);
+            return;
+        }
+        if (k == VK_UP || k == VK_DOWN) {
+            player_field_ = std::clamp(player_field_ + (k == VK_DOWN ? 1 : -1), 0, 3);
+            audio_.navigate();
+            InvalidateRect(hwnd_, nullptr, FALSE);
+            return;
+        }
+        if (k == VK_RETURN && player_field_ == 0) {
+            player_before_keyboard_ = player_text_;
+            osk::open(keyboard_, i18n::language() == i18n::Language::ru);
+            audio_.drawer();
+            InvalidateRect(hwnd_, nullptr, FALSE);
+            return;
+        }
+        if (k==VK_F2 || k==VK_F3 || (k==VK_RETURN && player_field_==1)) { chooseAvatar(); return; }
+        if (k == VK_RETURN && player_field_ == 3) k = VK_ESCAPE;
+        if (k == VK_F5) k = VK_RETURN;
         if (k == VK_ESCAPE) { player_draft_.reset(); player_edit_ = false; player_error_.clear(); }
         if (k == VK_BACK && !player_text_.empty()) player_text_.pop_back();
         if (k == VK_RETURN) {
@@ -229,6 +256,7 @@ void Launcher::playerKey(int k) {
         if (next!=slot) player_motion_.move(next);
         audio_.navigate();
     } else if ((k==VK_F2 || k==VK_RETURN) && (player_focus_==count || k==VK_F2)) {
+        player_field_=0; player_error_.clear();
         player_edit_=true; player_draft_=player_avatars_[player_focus_];
         player_text_=player_focus_==count ? L"" : players_[player_focus_];
     } else if (k==VK_RETURN || (k==VK_ESCAPE && player_chosen_)) {
@@ -261,7 +289,7 @@ bool Launcher::playerInput(UINT msg, WPARAM w, LPARAM l) {
     }
     if (msg==WM_KEYDOWN && (!(l & (1LL<<30)) || w==VK_BACK)) playerKey(static_cast<int>(w));
     if (msg==WM_CHAR && player_edit_ && w>=32 && w!=127 && w<0x10000 && !(w>=0xd800 && w<=0xdfff) && player_text_.size()<20) {
-        player_text_+=static_cast<wchar_t>(w); InvalidateRect(hwnd_,nullptr,FALSE);
+        player_error_.clear(); player_text_+=static_cast<wchar_t>(w); InvalidateRect(hwnd_,nullptr,FALSE);
     }
     if (msg==WM_RBUTTONDOWN && player_edit_) { playerKey(VK_ESCAPE); return true; }
     if (msg==WM_MOUSEMOVE && settings_.home_layout==AppSettings::HomeLayout::psfive && !desktop_mode_)
@@ -275,8 +303,17 @@ bool Launcher::playerInput(UINT msg, WPARAM w, LPARAM l) {
         const float y=GET_Y_LPARAM(l)/v.scale-(station?station_cards::center(v.height):v.height*.5f);
         const float option=gap*(station?station_cards::options:.69f);
         if (player_edit_) {
-            if (std::abs(x)<gap*.45f && (std::abs(y)<gap*.45f || std::abs(y-option)<20)) chooseAvatar();
-            else if (std::abs(y-gap*.84f)<22 && std::abs(x)<120) playerKey(VK_RETURN);
+            const float py = GET_Y_LPARAM(l)/v.scale;
+            if (keyboard_.open) {
+                const osk::Layout layout{v.width,v.height};
+                const float fit=std::min(1.f,v.width/(layout.panelWidth()+24));
+                keyboardClick(x/fit+v.width/2,v.height+(py-v.height)/fit);
+            }
+            else {
+                const auto editor = player_editor::layout(v.width,v.height);
+                const int hit = editor.hit(x,py);
+                if (hit >= 0) { player_field_ = hit; playerKey(VK_RETURN); }
+            }
             return true;
         }
         if (station && std::abs(x)<36 && std::abs(GET_Y_LPARAM(l)/v.scale-v.height+56)<36) {

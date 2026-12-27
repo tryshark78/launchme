@@ -210,23 +210,6 @@ void Launcher::settingsAppearanceRows() {
                   focus_gaps, static_cast<int>(settings_.focus_gap));
         return;
     }
-    if (settings_state_.at(Page::screensaver)) {
-        add({Id::screensaver, Control::toggle, tr(L"Wygaszacz ekranu"),
-            tr(L"Grafiki gier zapisane na dysku, gdy launcher jest bezczynny."), {}, settings_.screensaver});
-        choiceRow(Id::screensaver_style, tr(L"Styl"),
-                  tr(L"Tła gier wymagają grafik tła. Visualizer muzyki odtwarza wyłącznie zapisaną w pamięci podręcznej muzykę z gier (wymaga włączenia pobierania muzyki z gier w ustawieniach dźwięku)."),
-                  screensaver_styles, static_cast<int>(settings_.screensaver_style));
-        Row delay{Id::screensaver_minutes, Control::choice, tr(L"Po czasie"), tr(L"Bez klawiatury, myszy i kontrolera.")};
-        for (const int minutes : screensaver::minute_choices) {
-            delay.choices.push_back({std::to_wstring(minutes) + tr(L" min")});
-            if (minutes == screensaver::normalizedMinutes(settings_.screensaver_minutes))
-                delay.choice = static_cast<int>(delay.choices.size()) - 1;
-        }
-        delay.value = delay.choices[delay.choice].label;
-        add(std::move(delay));
-        add({Id::screensaver_start, Control::action, tr(L"Uruchom teraz"), tr(L"Podgląd, także gdy wygaszacz jest wyłączony."), tr(L"Uruchom")});
-        return;
-    }
     if (settings_state_.at(Page::backdrop)) {
 #ifdef _WIN32
         const auto viewport = renderer_.viewport();
@@ -360,9 +343,6 @@ void Launcher::settingsAppearanceRows() {
                 tr(L"Wrzuć własne pliki .mp4 nazwane według konsoli (np. switch.mp4, ps2.mp4, wiiu.mp4). W folderze znajdziesz instrukcję HOW_TO_ADD_INTROS.txt."),
                 tr(L"Otwórz folder")});
         section(tr(L"Wygaszacz"));
-        pageRow(Page::screensaver, tr(L"Wygaszacz ekranu"), tr(L"Grafiki gier podczas bezczynności: styl, czas i podgląd."),
-                settings_.screensaver ? tr(L"Po ") + std::to_wstring(screensaver::normalizedMinutes(settings_.screensaver_minutes)) + tr(L" min") :
-                                        std::wstring(tr(L"Wyłączony")));
         return;
     }
     // In the desktop window its own options come first; the console layouts (Tryb TV) follow.
@@ -515,7 +495,4 @@ void Launcher::settingsAppearanceRows() {
                   tr(L"Kolor pionowej smugi światła przy zamykaniu programu."),
                   settings_.exit_color_rgb, exit_colors, exit_color_names);
     section(tr(L"Wygaszacz"));
-    pageRow(Page::screensaver, tr(L"Wygaszacz ekranu"), tr(L"Grafiki gier podczas bezczynności: styl, czas i podgląd."),
-            settings_.screensaver ? tr(L"Po ") + std::to_wstring(screensaver::normalizedMinutes(settings_.screensaver_minutes)) + tr(L" min") :
-                                    std::wstring(tr(L"Wyłączony")));
 }
