@@ -17,7 +17,7 @@
 // move up and the details sheet peeks from the bottom. Tile sizes follow the size setting (`scale`,
 // 80 / 100 / 120% of a base enlarged by 30%). Shared by animation targets, hit testing and drawing.
 namespace psfive_layout {
-constexpr float tile = 114.4f, focus_tile = 182; // All three settings: 30% larger than the original 88 / 140.
+constexpr float tile = 90, focus_tile = 142; // PSfive home at the standard scale.
 constexpr float gap = 7.5f;                  // Between two small tiles.
 constexpr float focus_gap = 12;              // Between the focused tile and its neighbours (its frame sits there).
 constexpr float frame_gap = 2.5f, frame_width = 2.6f; // The focus frame around the tile, with a dark gap.
@@ -41,8 +41,8 @@ constexpr float logo_width = 420, logo_height = 150, logo_gap = 56;
 constexpr float tabs_left = 77, tab_gap = 48;
 constexpr size_t visible_tabs = 3;
 // Beside the clock, as on the PS5: Szukaj, Centrum powiadomień and Ustawienia.
-enum TopItem { top_search, top_notifications, top_settings };
-constexpr int top_count = 3;
+enum TopItem { top_search, top_notifications, top_profile, top_settings };
+constexpr int top_count = top_settings + 1;
 // The clock's box fits a 12-hour "12:00 PM" (#3), right-aligned, so a 24-hour "14:05" sits at its end.
 constexpr float bar_margin = 72, clock_width = 150, clock_gap = 40, icon_radius = 26, icon_step = 70;
 

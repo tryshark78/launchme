@@ -1,4 +1,5 @@
 #pragma once
+#include <atomic>
 #include <d3d11.h>
 #include <shellapi.h>
 #include <windows.graphics.capture.interop.h>
@@ -91,11 +92,30 @@ class EngineCapture {
     using Format = winrt::Windows::Graphics::DirectX::DirectXPixelFormat;
     Pool pool_{nullptr};
     Session session_{nullptr};
-    std::wstring name_ = L"LaunchMe.Wallpaper." + std::to_wstring(GetCurrentProcessId());
+    // Wallpaper Engine executes close/open asynchronously. Never reuse the previous window.
+    inline static std::atomic_uint64_t serial_{0};
+    std::wstring name_ = L"LaunchMe.Wallpaper." + std::to_wstring(GetCurrentProcessId()) +
+        L"." + std::to_wstring(++serial_);
     std::filesystem::path exe_;
     ULONGLONG next_ = 0;
     uint64_t generation_ = 0;
     bool opened_ = false, failed_ = false;
+    ULONGLONG last_frame_ = GetTickCount64();
+    int retries_ = 0, visible_checks_ = 0;
+    void releaseCapture() noexcept {
+        try { if(session_) session_.Close(); } catch (...) {}
+        try { if(pool_) pool_.Close(); } catch (...) {}
+        session_=nullptr;
+        pool_=nullptr;
+    }
+    void closeScene() {
+        releaseCapture();
+        if(window_ && window_==FindWindowW(L"WPEOverlappedWallpaper",name_.c_str()))
+            ShowWindowAsync(window_,SW_HIDE);
+        window_=nullptr;
+        if(opened_) command(L"-control closeWallpaper -location \"" + name_ + L"\"");
+        opened_=false;
+    }
     HWND window_ = nullptr;
     ULONGLONG check_position_ = 0;
     ULONGLONG inactive_since_ = 0;
@@ -106,16 +126,24 @@ class EngineCapture {
         if (!window_) return;
         const bool activated = GetForegroundWindow() == window_;
         if (!activated && now < check_position_) return;
-        check_position_ = now + 250;
+        check_position_ = now + 100;
         if (FindWindowW(L"WPEOverlappedWallpaper", name_.c_str()) != window_) {
             window_ = nullptr;
+            releaseCapture();
             return;
         }
         RECT rect{};
         if (GetWindowRect(window_, &rect) && MonitorFromRect(&rect, MONITOR_DEFAULTTONULL)) {
+            // A hung pop-out can become a Windows ghost covering the launcher.
+            // Retire that scene instead of repeatedly asking it to move.
+            if(++visible_checks_>=4 || IsHungAppWindow(window_)) {
+                if(activated && !IsIconic(launcher)) SetForegroundWindow(launcher);
+                closeScene();
+                return;
+            }
             SetWindowPos(window_, HWND_BOTTOM, outsideDesktop(), 0, 0, 0,
                          SWP_NOSIZE | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
-        }
+        } else visible_checks_=0;
         // Only reclaim focus from our own pop-out, never from another application.
         if (activated && !IsIconic(launcher)) SetForegroundWindow(launcher);
     }
@@ -130,9 +158,7 @@ public:
         opened_ = command(L"-control openWallpaper -file \"" + project.wstring() + L"\" -playInWindow \"" + name_ +
             L"\" -width 1280 -height 720 -x " + std::to_wstring(outsideDesktop()) + L" -y 0 -borderless");
     }
-    ~EngineCapture() {
-        if (opened_) command(L"-control closeWallpaper -location \"" + name_ + L"\"");
-    }
+    ~EngineCapture() { closeScene(); }
     void speed(int rate) {
         const auto now = GetTickCount64();
         if (!pool_ || speed_ == rate || now < change_at_) return;
@@ -151,7 +177,21 @@ public:
     bool frame(Renderer& renderer, HWND launcher) {
         const auto now = GetTickCount64();
         park(launcher, now);
-        if (!opened_ || failed_ || now < next_) return false;
+        if(!opened_ && visible_checks_>0){
+            visible_checks_=0;
+            renderer.clearWallpaperVideo(false);
+            return true;
+        }
+        if (!opened_ || now < next_) return false;
+        // A stalled capture gets one fresh frame pool, never an open/close loop.
+        if (failed_ || now-last_frame_>10000) {
+            renderer.clearWallpaperVideo(false);
+            if(!window_ || retries_++>0) { closeScene(); return true; }
+            releaseCapture();
+            failed_=false; last_frame_=now;
+            next_=now+250;
+            return true;
+        }
         next_ = now + 33;
         auto device = static_cast<ID3D11Device*>(renderer.videoDevice());
         if (!device) return false;
@@ -168,9 +208,10 @@ public:
                 CloseHandle(process);
                 if (!identified || _wcsicmp(std::filesystem::path(path).parent_path().c_str(), exe_.parent_path().c_str())) return false;
                 window_ = window;
+                check_position_=0;
                 park(launcher, now);
-                if (session_) session_.Close();
-                if (pool_) pool_.Close();
+                if(!window_) return false;
+                releaseCapture();
                 winrt::com_ptr<IDXGIDevice> dxgi;
                 winrt::check_hresult(device->QueryInterface(IID_PPV_ARGS(dxgi.put())));
                 winrt::com_ptr<IInspectable> native;
@@ -196,6 +237,7 @@ public:
             winrt::com_ptr<ID3D11DeviceContext> context;
             device->GetImmediateContext(context.put());
             context->CopyResource(dest, source.get());
+            last_frame_=now;
             renderer.showVideoTexture(Renderer::VideoSlot::wallpaper);
             return true;
         } catch (const winrt::hresult_error&) { failed_ = true; return false; }

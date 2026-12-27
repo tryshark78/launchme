@@ -136,7 +136,7 @@ void Launcher::initMusicPlayer() {
     }
 
     const bool want_resume = desktop_mode_ ? settings_.music_resume_desktop : settings_.music_resume_tv;
-    if (want_resume && !music_.startup_resumed && !music_.active &&
+    if (!player_picker_ && want_resume && !music_.startup_resumed && !music_.active &&
         !music_.session.current_album.tracks.empty()) {
         music_.startup_resumed = true;
         const int idx = std::clamp(music_.session.track_index, 0,
@@ -1892,7 +1892,7 @@ void Launcher::tickMusicPlayer(float dt, bool& needs_paint, bool& decorative) {
         music_.manual_override_game_mute = false;
     }
     const bool mute_for_game = settings_.music_mute_on_game && game_running && !music_.manual_override_game_mute;
-    const bool sys_paused = music_preview_ || emulationIntroActive() || videoHasAudibleSound() ||
+    const bool sys_paused = player_picker_ || music_preview_ || emulationIntroActive() || videoHasAudibleSound() ||
                             bootVideoActive() || mute_for_game;
     audio_.setSoundtrackSystemPaused(sys_paused);
 

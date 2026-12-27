@@ -34,7 +34,7 @@ std::vector<uint8_t> cachedOrDownloaded(const std::wstring& url, const std::file
 
 bool Launcher::psfiveDetailsShown() const { return psfive_details_ >= 0 && psfiveActive(); }
 
-bool Launcher::psfiveHubWanted() const { return psfiveActive() && (psfiveActions() || psfiveDetailsShown()); }
+bool Launcher::psfiveHubWanted() const { return psfiveActive() && !exploring() && (psfiveActions() || psfiveDetailsShown()); }
 
 float Launcher::psfiveDetailsLeft() const { return psfive_layout::tabs_left; }
 

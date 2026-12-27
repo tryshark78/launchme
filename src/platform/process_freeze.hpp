@@ -23,6 +23,8 @@ Result resume(const std::vector<GameProcess>& processes);
 Result terminate(const std::vector<GameProcess>& processes);
 // Conservative: a process that cannot be inspected counts as alive.
 bool alive(const std::vector<GameProcess>& processes);
+// Largest visible top-level window belonging to a still-live process (HWND on Windows).
+void* mainWindow(const std::vector<GameProcess>& processes);
 // Restores and activates the largest visible top-level window of the processes.
 bool focus(const std::vector<GameProcess>& processes);
 // Brings a window to the foreground even when this process is not in front (Windows; false elsewhere).

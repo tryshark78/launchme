@@ -1,11 +1,12 @@
 // Included after LauncherUiTest: the PSfive home layout (src/app/psfive.cpp). Recent as one row
 // (row_games games, filled with unplayed installed ones, then the library tile), a category from
 // the category menu (its first games, then "Wszystkie" opening its library), the geometry
-// based on the PS5 (tiles enlarged 30%, fixed left margin), Enter/A and clicks down to "Graj" / "…", the game menu from "…", the top
+// based on the PS5 (compact row, fixed left margin), Enter/A and clicks down to "Graj" / "…", the game menu from "…", the top
 // bar (three category tabs, overflow, Menu, the clock), the quick bar, Back, the tile size
 // slider and the saved layout. Artwork comes from fixtures (the badge: the drawn white DRM-free logo).
 // Captures: psfive-*.png, settings-psfive.png.
 #include "../src/ui/psfive_layout.hpp"
+#include "../src/ui/station_cards.hpp"
 #include "../src/ui/psfive_details_layout.hpp"
 #include "../src/artwork/platform_logo.hpp"
 
@@ -54,6 +55,112 @@ int LauncherUiTest::psfive(HWND window) {
     app.onLibrary(std::move(library));
     app.showCategory(0);
     if (!app.psfiveActive() || app.category_ != 0 || app.psfiveAllTile()) return 4901;
+    if (GetEnvironmentVariableW(L"LAUNCHME_TEST_STORE_TILE", nullptr, 0)) {
+        if (app.cards_.empty() || app.cards_.front().game.kind != GameKind::shop || isGame(app.cards_.front().game)) return 4981;
+        app.selected_ = 0;
+        settle();
+        if (!capture(L"shop.png")) return 4982;
+        app.accept();
+        if (app.pending_launch_ || app.screen_ != ScreenMode::shelves) return 4983;
+        const bool running = app.runtime_started_;
+        app.runtime_started_ = true;
+        app.psfiveFocusTop(app.psfiveTabCount()+layout::top_profile);
+        app.settings_.screen_transitions=true;
+        settle();
+        if (!capture(L"profile-button.png")) return 5093;
+        app.psfiveTopActivate();
+        if (!app.player_picker_ || app.player_focus_!=app.player_ || app.player_motion_.age!=0) return 5091;
+        app.player_motion_.age=.16f;
+        if (!capture(L"profile-transition.png")) return 5094;
+        app.psfiveFocusTop(-1);
+        app.runtime_started_=running;
+        app.players_ = {L"Андрей",L"Игрок 2"};
+        app.settings_.screen_transitions=true;
+        app.player_motion_.reset(0);
+        app.playerKey(VK_F2);
+        app.player_text_=L"Мой ник";
+        app.player_motion_.age=1.6f;
+        app.player_draft_=shareImage(pngFixture(72,144,144));
+        if (!capture(L"player-edit.png")) return 4970;
+        app.playerKey(VK_RETURN);
+        app.loadPlayers();
+        app.player_motion_.reset(0);
+        if (app.players_[0]!=L"Мой ник" || !app.player_avatars_[0]) return 4971;
+        app.library_state_.hidden.insert("player-one-only");
+        app.library_state_dirty_=true;
+        const auto initialAccent=app.settings_.ui_accent_rgb;
+        const auto initialFolder=app.playerDirectory();
+        const bool movie=GetEnvironmentVariableW(L"LAUNCHME_CAPTURE_MOTION",nullptr,0)>0;
+        int n=0;
+        const auto advance=[&](int frames) {
+            for(int i=0;i<frames;++i) {
+                app.tickPlayers(.04f,true,app.paint_deferred_);
+                if (movie && !capture((L"motion-"+std::to_wstring(n++)+L".png").c_str())) return false;
+            }
+            return true;
+        };
+        if (!advance(11) || !capture(L"players-start.png") || !advance(29) ||
+            !capture(L"players.png") || app.player_motion_.age<1.5f) return 4984;
+        const auto view=app.renderer_.viewport();
+        station_cards::testPointer={view.width*.5f+station_cards::gap(view.width,view.height),station_cards::center(view.height)};
+        app.openPowerMenu();
+        app.power_was_open_=true;
+        app.power_opened_at_=std::chrono::steady_clock::now()-std::chrono::seconds(1);
+        if(!app.player_picker_ || !app.power_menu_ || !capture(L"players-power.png")) return 5098;
+        app.closePowerMenu(); app.power_was_open_=false;
+        if (!capture(L"players-hover.png") || app.player_focus_!=0) return 4976;
+        station_cards::testPointer={};
+        app.playerKey(VK_LEFT);
+        if (app.player_focus_!=2) return 4985;
+        if (!advance(4) || app.player_motion_.offset>=0 || app.player_motion_.offset<=-1 ||
+            !capture(L"players-slide.png") || !advance(11)) return 4991;
+        app.playerKey(VK_RIGHT); if (!advance(15)) return 4992;
+        app.playerKey(VK_RIGHT); if (!advance(17)) return 4993;
+        app.playerKey(VK_RETURN);
+        if (!advance(3) || !capture(L"players-enter.png") || !advance(8)) return 4994;
+        const float held=app.station_time_;
+        app.tickPlayers(.1f,false,app.paint_deferred_);
+        if (held!=app.station_time_) return 4995;
+        app.settings_.screen_transitions=false;
+        app.tickPlayers(.1f,true,app.paint_deferred_);
+        if (held!=app.station_time_) return 4996;
+        app.settings_.screen_transitions=true;
+        if (app.player_picker_ || app.player_!=1) return 4986;
+        if (app.playerDirectory()==initialFolder || app.library_state_.hidden.contains("player-one-only")) return 4972;
+        app.settings_.ui_accent_rgb=0x218eff;
+        if (!app.switchPlayer(0) || app.settings_.ui_accent_rgb!=initialAccent ||
+            !app.library_state_.hidden.contains("player-one-only")) return 4973;
+        if (!app.switchPlayer(1) || app.settings_.ui_accent_rgb!=0x218eff ||
+            app.library_state_.hidden.contains("player-one-only")) return 4974;
+        if (app.cards_.size()<2 || app.cards_[1].game.kind!=GameKind::explore) return 4987;
+        app.selected_=1; settle();
+        if (!capture(L"explore.png")) return 4988;
+        const auto& rocket=app.cards_[1];
+        station_cards::testPointer={rocket.x+rocket.size*.5f,rocket.y+rocket.size*.5f};
+        if (!capture(L"explore-hover.png")) return 4977;
+        station_cards::testPointer={};
+        if (app.homeWidgetSpots().glance || app.homeWidgetSpots().companion) return 4975;
+        app.accept();
+        if (app.friendsOpen() || !app.psfiveActions() || app.psfive_action_!=0) return 4989;
+        app.psfiveVertical(1);
+        if(app.psfive_action_!=1 || !capture(L"explore-focus.png")) return 5095;
+        app.psfiveHorizontal(1);
+        if(app.psfive_action_!=3) return 5096;
+        app.psfiveVertical(-1);
+        if(app.psfiveActions()) return 5097;
+        auto all=std::find_if(app.cards_.begin(),app.cards_.end(),[](const auto& c){return c.game.kind==GameKind::all;});
+        if (all==app.cards_.end()) return 4999;
+        app.focusCard(static_cast<size_t>(all-app.cards_.begin()),false); settle();
+        if (app.cards_[app.selected_].game.kind!=GameKind::all || !capture(L"station-library.png")) return 4999;
+        app.openSettings(); settle();
+        if (!capture(L"station-settings.png")) return 4990;
+        const auto v=app.renderer_.viewport();
+        const auto row=settings_ui::Layout::of(v.width,v.height,app.settings_state_,app.settings_rows_).stationCategory(1);
+        app.settingsClick((row.left+row.right)/2,(row.top+row.bottom)/2);
+        if (!app.settings_state_.options || app.settings_state_.category!=1) return 4997;
+        settle();
+        return capture(L"station-options.png") ? 0 : 4998;
+    }
     // Twelve games (the ten played, latest first, then two installed ones never played), the library, and Muzyka.
     if (app.cards_.size() != layout::row_games + 2 || app.cards_[layout::row_games].game.kind != GameKind::all ||
         app.cards_.back().game.kind != GameKind::music) return 4902;
@@ -81,9 +188,9 @@ int LauncherUiTest::psfive(HWND window) {
     settle();
     // The focused tile at the anchor, larger; the next ones after it, all on one line at the top.
     const auto view = app.renderer_.viewport();
-    if (std::abs(app.cards_[0].x - layout::tabs_left) > 1 || std::abs(app.cards_[0].size - 182.0f) > 1 ||
+    if (std::abs(app.cards_[0].x - layout::tabs_left) > 1 || std::abs(app.cards_[0].size - 142.0f) > 1 ||
         std::abs(app.cards_[0].y - layout::row_top) > 1) return 4905;
-    if (std::abs(app.cards_[1].x - layout::tileLeft(1, 1, layout::tabs_left)) > 1 || std::abs(app.cards_[1].size - 114.4f) > 1 ||
+    if (std::abs(app.cards_[1].x - layout::tileLeft(1, 1, layout::tabs_left)) > 1 || std::abs(app.cards_[1].size - 90.0f) > 1 ||
         std::abs(app.cards_[1].y - layout::row_top) > 1 || app.cards_[0].emphasis < 0.99f) return 4906;
     // As measured on the PS5 (1920 x 1080 -> 1600 x 900): "Graj" 145 px over the bottom edge, clear
     // of the quick bar; the next tile and the name start 12 px after the focused tile.
@@ -140,7 +247,7 @@ int LauncherUiTest::psfive(HWND window) {
         step(8); // 1.35 s: the first growing, the row moving aside.
         if (app.cards_[0].size <= layout::tileSize(false) + 1 || !capture(L"psfive-intro-grow.png")) return 4873;
         step(10); // 1.85 s: done, as the row rests.
-        if (app.psfive_intro_ || std::abs(app.cards_[0].size - 182.0f) > 1 || std::abs(app.cards_[1].x - layout::tileLeft(1, 1, layout::tabs_left)) > 1 ||
+        if (app.psfive_intro_ || std::abs(app.cards_[0].size - 142.0f) > 1 || std::abs(app.cards_[1].x - layout::tileLeft(1, 1, layout::tabs_left)) > 1 ||
             app.cards_[0].emphasis < 0.99f) return 4874;
     }
     {
@@ -515,6 +622,13 @@ int LauncherUiTest::psfive(HWND window) {
     {
         app.psfiveFocusAction(-1); settle(); // Back to the row: the bar returns as the hub goes down.
         app.mouse_transition_until_ = 0;
+        const auto profile = layout::topItem(layout::top_profile,view.width,app.settings_.psfive_clock);
+        const bool running = app.runtime_started_;
+        app.runtime_started_=true;
+        clickAt(profile.left+layout::icon_radius,layout::top_center);
+        if (!app.player_picker_ || app.player_focus_!=app.player_ || app.settingsOpen()) return 5092;
+        app.player_picker_=false;
+        app.runtime_started_=running;
         const auto gear = layout::topItem(layout::top_settings, view.width, app.settings_.psfive_clock);
         clickAt((gear.left + gear.right) * 0.5f, (gear.top + gear.bottom) * 0.5f);
         if (app.quick_open_ || app.friends_open_ || !app.settingsOpen()) return 4973;
@@ -633,19 +747,19 @@ int LauncherUiTest::psfive(HWND window) {
     app.saveSettings();
     if (loadAppSettings().psfive_size != AppSettings::XmbSize::large || loadAppSettings().home_layout != AppSettings::HomeLayout::psfive ||
         loadAppSettings().psfive_clock) return 4943;
-    if (layout::top_count != 3 || layout::hitTop(view.width - layout::bar_margin - layout::icon_radius, layout::top_center, view.width, false) != layout::top_settings) return 4979; // The icons in the clock's place.
+    if (layout::top_count != 4 || layout::hitTop(view.width - layout::bar_margin - layout::icon_radius, layout::top_center, view.width, false) != layout::top_settings) return 4979; // The icons in the clock's place.
     app.settings_state_.options = app.settings_state_.editing = false; app.back(); app.showCategory(0); settle();
-    // Every size is +30%: large focus 168 -> 218.4, small focus 112 -> 145.6.
+    // Compact and large still scale both tile dimensions by 20 percent.
     // Changing size never shifts the row/buttons from the shared left margin.
     const float large = layout::sizeScale(2);
-    if (!app.psfiveActive() || std::abs(app.cards_[app.selected_].size - 218.4f) > 1 ||
+    if (!app.psfiveActive() || std::abs(app.cards_[app.selected_].size - 170.4f) > 1 ||
         std::abs(app.cards_[app.selected_].x - layout::rowAnchor(app.selected_, large)) > 1 ||
-        std::abs(app.cards_[app.selected_ + 1].size - 137.28f) > 1 ||
+        std::abs(app.cards_[app.selected_ + 1].size - 108.f) > 1 ||
         std::abs(layout::action(0, view.height, large).left - layout::anchorX(large)) > 0.5f) return 4944;
     if (!capture(L"psfive-large.png")) return 4961; // Also: no clock.
     app.settings_.psfive_size = AppSettings::XmbSize::compact; settle();
-    if (std::abs(app.cards_[app.selected_].size - 145.6f) > 1 ||
-        std::abs(app.cards_[app.selected_ + 1].size - 91.52f) > 1 ||
+    if (std::abs(app.cards_[app.selected_].size - 113.6f) > 1 ||
+        std::abs(app.cards_[app.selected_ + 1].size - 72.f) > 1 ||
         std::abs(app.cards_[app.selected_].x - layout::rowAnchor(app.selected_, layout::sizeScale(0))) > 1) return 4962;
     if (!capture(L"psfive-small.png")) return 5043;
     // Leaving PSfive: Recent is eight games again (plus Wszystkie gry and Muzyka) and the slider is gone.

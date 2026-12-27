@@ -18,6 +18,7 @@
 #include <algorithm>
 
 const Game* Launcher::videoCandidate() const {
+    if (player_picker_) return nullptr;
     if ((!settings_.game_videos && !settings_.steam_trailers) || !runtime_started_ || pending_launch_ || launchAnimationActive() ||
         screensaverActive() || gameOverlayOpen()) return nullptr;
     // Never under Ustawienia (Tryb TV and the desktop sheet) or a dialog over the library.
@@ -179,16 +180,14 @@ void Launcher::tickVideo(bool& needs_paint) {
     const auto key = game ? gameKey(*game) : std::string{};
     const auto now = std::chrono::steady_clock::now();
     if (trailer_fullscreen_) last_input_ = now;
-    const bool passing = video_player_.active() && game && psfiveActive() &&
-                         library_focus_age_ < 2.0f && !trailer_fullscreen_;
-    if (key != video_key_ && !passing) {
+    if (key != video_key_) {
         stopVideo();
         video_key_ = key;
         video_since_ = now;
         video_requested_ = false;
     }
     if (key.empty()) return;
-    if (!passing && !video_requested_ && now - video_since_ >= std::chrono::seconds(std::max<int>(2, settings_.video_delay))) {
+    if (!video_requested_ && now - video_since_ >= std::chrono::seconds(std::max<int>(2, settings_.video_delay))) {
         video_requested_ = true;
         requestVideoLookup(*game, key, false);
     }

@@ -226,6 +226,11 @@ void Launcher::openPowerMenu() {
     dismissMenu(); closeQuick(); closeCategoryMenu(); closeFriends(); cancelEnterHold();
     hud_menu_ = false;
     power_items_ = power_menu::items(power_actions_());
+    if(player_picker_) {
+        std::erase(power_items_,power_menu::Item::settings);
+        std::erase(power_items_,power_menu::Item::customize);
+        std::erase(power_items_,power_menu::Item::tv_mode);
+    }
     if (gameOverlayOpen()) std::erase(power_items_, power_menu::Item::tv_mode); // Over a game: the window stays as it is.
     if (gameOverlayOpen() || settingsOpen()) std::erase(power_items_, power_menu::Item::settings);
     if (gameOverlayOpen() || desktop_mode_ || theme_.open) std::erase(power_items_, power_menu::Item::customize);
@@ -385,6 +390,25 @@ void Launcher::controllerInput(const PadReading& state) {
     }
     pad_last_seen_ = now;
     const WORD buttons = state.buttons;
+    if (!player_picker_ && player_chosen_ && psfiveActive() && selected_ < cards_.size() &&
+        cards_[selected_].game.kind == GameKind::explore && !friends_open_ && !menu_open_ &&
+        !quick_open_ && !psfiveTopFocused() && (buttons & ~controller_buttons_ & XINPUT_GAMEPAD_X)) {
+        controller_buttons_ = buttons;
+        playerInput(WM_KEYDOWN, VK_F9, 0);
+        return;
+    }
+    if (player_picker_ && !bootVideoVisible() && !power_menu_ && !exit_prompt_) {
+        const auto pressed = buttons & ~controller_buttons_;
+        const int arrow = padArrow(state, buttons);
+        controller_buttons_ = buttons;
+        if (arrow && arrow != controller_direction_) playerKey(arrow);
+        controller_direction_ = arrow;
+        if (pressed & XINPUT_GAMEPAD_A) playerKey(VK_RETURN);
+        else if (pressed & XINPUT_GAMEPAD_B) playerKey(VK_ESCAPE);
+        else if (pressed & XINPUT_GAMEPAD_X) playerKey(VK_F2);
+        else if (pressed & XINPUT_GAMEPAD_Y) playerKey(VK_F3);
+        return;
+    }
     // L2/LT is an edge of its own (no free bit in `buttons`); it opens and closes the companion.
     const bool left_trigger = state.left_trigger && !controller_left_trigger_;
     controller_left_trigger_ = state.left_trigger;
@@ -475,12 +499,12 @@ void Launcher::controllerInput(const PadReading& state) {
             // No game in play: Guide is the way home from wherever a pad user ended up (a store's
             // sign-in page in the browser, a client window, Explorer from "Otwórz folder").
             // For a game launched here remember the exact window for the return trip.
-            if (settings_.guide_menu && !pending_launch_) {
+            if ((settings_.guide_menu || !launched_here_.empty()) && !pending_launch_) {
                 const auto guide = pad_guide_.update(buttons & pad_guide, now);
                 pad_start_.swallow(buttons & XINPUT_GAMEPAD_START);
                 controllerNavigate(0); controller_input_.stopRumble();
                 controller_buttons_ = buttons; controller_direction_ = 0;
-                if (guide == HoldGesture::Event::press) controllerHome();
+                if (guide == HoldGesture::Event::press && !controllerHome() && !anyActiveSession()) bringToFront();
                 return;
             }
             swallow(); return;
@@ -493,6 +517,7 @@ void Launcher::controllerInput(const PadReading& state) {
         const auto guide = pad_guide_.update(buttons & pad_guide, now);
         pad_start_.swallow(buttons & XINPUT_GAMEPAD_START);
         controller_buttons_ = buttons; controller_direction_ = 0;
+        if (guide == HoldGesture::Event::press && !pending_launch_ && controllerHome()) return;
         if (pair) {
             if (pair_pressed) toggleGameOverlay(false); // The bottom bar, as the keyboard shortcut opens it.
             return;
@@ -510,6 +535,15 @@ void Launcher::controllerInput(const PadReading& state) {
         swallow(); return;
     }
     if (launchAnimationActive()) {
+        // The game can already have a window behind the launch cover. Keep tracking
+        // Guide until release so the screenshot chord can consume it first.
+        if (!pending_launch_ && home_transition_ == HomeTransition::none &&
+            ((buttons & pad_guide) || pad_guide_.down())) {
+            const auto guide = pad_guide_.update(buttons & pad_guide, now);
+            controller_buttons_ = buttons;
+            if (guide == HoldGesture::Event::press) controllerHome();
+            return;
+        }
         // B hides the starting game's picture (once it is past the press that started it).
         if ((buttons & XINPUT_GAMEPAD_B) && !(controller_buttons_ & XINPUT_GAMEPAD_B)) dismissLaunchAnimation();
         swallow(); return;

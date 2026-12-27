@@ -28,7 +28,60 @@ int LauncherUiTest::wallpaperEngine(HWND window) {
         for (int i = 0; i < static_cast<int>(app.engine_projects_.size()); ++i)
             if (!_wcsicmp(app.engine_projects_[i].key.c_str(), project)) target = i;
         if (target < 0) return 4486;
-        app.settingsMove(target - app.settings_state_.choice);
+        app.settingsAdjust(target - app.settings_state_.choice);
+        if(app.settings_state_.choice!=target) return 4495;
+        if (GetEnvironmentVariableW(L"LAUNCHME_TEST_ENGINE_SWITCH",nullptr,0)) {
+            app.settings_.home_layout = AppSettings::HomeLayout::psfive;
+            app.settings_.screen_transitions = false;
+            app.settings_.wallpaper_menu_music = false;
+            app.settingsActivate();
+            if (app.engine_media_.empty() || app.settingsPicking()) return 4492;
+            app.player_picker_=true;
+            bool redraw=false;
+            app.tickWallpaper(redraw);
+            if (app.wallpaper_audio_ || app.engine_capture_ || app.wallpaper_background_.player.active()) return 4493;
+            app.player_picker_=false;
+            for (int i=0;i<15;++i) { app.paint(); Sleep(20); }
+            app.tickWallpaper(redraw);
+            if (app.engine_capture_ || app.wallpaper_audio_ || !capture(L"engine-applied.png")) return 4494;
+            return 0;
+        }
+        if (GetEnvironmentVariableW(L"LAUNCHME_TEST_ENGINE_PREVIEW_ONLY",nullptr,0)) {
+            if (app.engine_projects_[target].thumbnail.empty()) return 4490;
+            app.settings_.screen_transitions=false;
+            for (int pass=0; pass<2; ++pass) {
+                app.desktop_mode_=pass==1;
+                for (int n=0;n<16;++n) { app.paint(); Sleep(25); }
+                if (!capture(pass ? L"engine-desktop.png" : L"engine-library.png")) return 4491;
+                const auto view = app.renderer_.viewport();
+                settings_ui::Layout grid{view.width,view.height};
+                grid.wallpaper_list = true;
+                const int count = static_cast<int>(app.engine_projects_.size());
+                if (count < grid.visibleChoices()) continue;
+                app.settings_.screen_transitions = true;
+                app.settings_state_.choice = 0;
+                bool redraw = false;
+                for (int n=0;n<20;++n) app.animateWallpaperFocus(.016f, redraw);
+                const int next = grid.visibleChoices()-1;
+                if (pass) app.settings_state_.choice = next;
+                else app.settings_preview_.focus(next, GetTickCount64());
+                app.animateWallpaperFocus(.048f, redraw);
+                const auto& frame = app.wallpaper_glide_.box;
+                const auto start = grid.choice(0,count,0), finish = grid.choice(next,count,0);
+                if (!redraw || frame.left.value <= start.left || frame.left.value >= finish.left ||
+                    (finish.top > start.top && (frame.top.value <= start.top || frame.top.value >= finish.top))) return 4496;
+                if (!capture(pass ? L"glide-desktop.png" : L"glide-tv.png")) return 4497;
+                for (int n=0;n<40;++n) app.animateWallpaperFocus(.016f, redraw);
+                if (!frame.settled(finish.left,finish.top,finish.right,finish.bottom)) return 4498;
+                if (!capture(pass ? L"finished-desktop.png" : L"finished-tv.png")) return 4499;
+                app.settings_preview_.focus(-1,GetTickCount64());
+                app.settings_state_.choice = target;
+                app.settings_.screen_transitions = false;
+                app.animateWallpaperFocus(.016f, redraw);
+                if (app.wallpaper_glide_.valid) return 4500;
+            }
+            return 0;
+        }
         if (!capture(L"engine-library.png")) return 4487;
         app.settingsActivate();
         if (!app.settings_.engine_enabled || app.engine_media_.empty() ||

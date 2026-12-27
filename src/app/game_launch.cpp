@@ -6,6 +6,7 @@
 #include "../ui/launch_animation.hpp"
 #include "../platform/text_encoding.hpp"
 #include "../platform/steam_launch_window.hpp"
+#include "../platform/process_freeze.hpp"
 #ifndef _WIN32
 #include "../model/launch_options_catalog.hpp"
 #include "../platform/wine_runner.hpp"
@@ -228,6 +229,8 @@ void Launcher::launch() {
     if (active.kind == GameKind::tarot) { openTarot(); return; }
     if (active.kind == GameKind::add) { openCustomEditor({}); return; }
     if (active.kind == GameKind::screenshots) { openScreenshots(); return; }
+    if (active.kind == GameKind::shop) return;
+    if (active.kind == GameKind::explore) { psfiveFocusAction(0); return; }
     if (active.kind == GameKind::music) { openMusicPlayer(); return; }
     // XMB collection/console tiles open their column below instead of a separate screen.
     if (xmbActive() && selected_ < xmb_top_.size() && xmbColumn(active)) { xmbVertical(1); return; }
@@ -246,45 +249,56 @@ void Launcher::launch() {
     launchGame(active);
 }
 
-// Only the foreground window of a game started here may be closed on a later switch.
-void Launcher::controllerHome() {
-    if (!anyActiveSession()) { bringToFront(); return; }
+// Remember only a verified game window, either in front or behind its own launch cover.
+bool Launcher::controllerHome() {
+    if (!anyActiveSession()) return false;
     const auto front = overlay_backend_.foreground();
-    if (!front || front == hwnd_) return;
+    const bool covered = launchAnimationActive() && home_transition_ == HomeTransition::none &&
+                         !pending_launch_ && launched_here_.contains(launch_artwork_key_);
+    if (!front || (front == hwnd_ && !covered)) return false;
     auto target = (overlay_backend_.read ? overlay_backend_.read() : overlay_monitor_.snapshot()).target;
-    if (!target || target->window != front || !launched_here_.contains(target->key)) {
+    if (!target || target->window != front || !launched_here_.contains(target->key) ||
+        (covered && target->key != launch_artwork_key_)) {
         target.reset();
 #ifdef _WIN32
-        DWORD pid = 0;
-        GetWindowThreadProcessId(front, &pid);
-        if (!pid || pid == GetCurrentProcessId() || GetWindow(front, GW_OWNER) ||
-            (GetWindowLongPtrW(front, GWL_EXSTYLE) & WS_EX_TOOLWINDOW) || leftByGame(front)) return;
         for (const auto& key : launched_here_) {
-            for (const auto& process : sessionProcesses(key, trackedGame(key))) {
-                if (process.pid == pid) { target = GameWindow{front, process, key}; break; }
+            if (covered && key != launch_artwork_key_) continue;
+            const auto processes = sessionProcesses(key, trackedGame(key));
+            const HWND window = covered ? static_cast<HWND>(process_freeze::mainWindow(processes)) : front;
+            if (!window || window == hwnd_ || GetWindow(window, GW_OWNER) ||
+                (GetWindowLongPtrW(window, GWL_EXSTYLE) & WS_EX_TOOLWINDOW) || leftByGame(window)) continue;
+            DWORD pid = 0;
+            GetWindowThreadProcessId(window, &pid);
+            if (!pid || pid == GetCurrentProcessId()) continue;
+            for (const auto& process : processes) {
+                if (process.pid == pid) { target = GameWindow{window, process, key}; break; }
             }
             if (target) break;
         }
 #endif
     }
-    if (!target || !overlay_backend_.valid(*target) || overlay_backend_.foreground() != front) return;
+    if (!target || !overlay_backend_.valid(*target) || overlay_backend_.foreground() != front) return false;
     const auto game = trackedGame(target->key);
-    if (game.name.empty()) return;
+    if (game.name.empty()) return false;
     cancelGameFocus();
     stopLaunchAnimation();
     home_game_ = target;
+#if defined(_WIN32) && !defined(LAUNCHME_UI_TEST)
+    ShowWindowAsync(target->window, SW_SHOWMINNOACTIVE);
+#endif
     bringToFront();
     focusPlayedGame(target->key);
-    if (settings_.screen_transitions) {
+    if (settings_.screen_transitions && settings_.launch_animation) {
         startLaunchAnimation(game);
         home_transition_ = HomeTransition::home;
         *launch_animation_started_ -= std::chrono::milliseconds(850);
         fadeLaunchAnimation(std::chrono::steady_clock::now());
     }
+    return true;
 }
 
 bool Launcher::switchHomeGame(const Game& game, bool via_steam) {
-    if (!home_game_ || !launched_here_.contains(home_game_->key)) return false;
+    if (!settings_.launch_animation || !home_game_ || !launched_here_.contains(home_game_->key)) return false;
     const bool resume = gameKey(game) == home_game_->key;
     if (!resume && (!game.installed || game.preloaded ||
                     primaryGameAction(game).kind != ActionKind::play || fileNotChosen(game))) return false;
@@ -520,6 +534,7 @@ void Launcher::finishLaunch() {
 #endif
     // Opcje uruchamiania's switches: the game's log begins, HDR goes on.
     const auto flags_key = gameKey(pending_game_);
+    if (player_picker_) return;
     if (action.kind == ActionKind::play) launchFlagsBegin(pending_game_, &action);
 #ifndef _WIN32
     if (action.compat && !launchLog(flags_key).empty())
@@ -588,7 +603,7 @@ void Launcher::finishLaunch() {
                          {NoticeTarget::Action::launch_options, flags_key});
     } else if (action.kind == ActionKind::play) {
         // Silent Steam (and console startup intros): wait longer for the game's window so we can focus it cleanly.
-        beginGameSession(pending_game_, emulation_intro_topmost_ && launchAnimationActive() ? 120000 : (action.keep_focus || emulationIntroActive()) ? silent_focus_ms : default_focus_ms, std::move(job));
+        beginGameSession(pending_game_, (action.keep_focus || emulationIntroActive()) ? silent_focus_ms : default_focus_ms, std::move(job));
         // Clients and updates can take a while. An option whose program is missing is named.
         if (!skipped.empty())
             showNotification(NotificationKind::launch, pending_game_.name, tr(L"Uruchamianie bez: ") + skipped, 0,
@@ -605,6 +620,7 @@ void Launcher::startLaunchAnimation(const Game& game) {
     if (!settings_.launch_animation) return;
     launch_animation_title_ = game.name;
     launch_artwork_key_ = gameKey(game);
+    launch_reveal_at_ = 0;
     launch_animation_started_ = std::chrono::steady_clock::now();
     launch_animation_ending_.reset();
     launch_animation_rested_ = false;
@@ -629,6 +645,7 @@ void Launcher::startLaunchAnimation(const Game& game) {
 void Launcher::stopLaunchAnimation() {
     if (!launchAnimationActive()) return;
     leaveEmulationIntroTopmost(false);
+    launch_reveal_at_ = 0;
     launch_animation_started_.reset();
     launch_animation_ending_.reset();
     launch_animation_rested_ = false;
@@ -664,7 +681,8 @@ void Launcher::tickLaunchAnimation(std::chrono::steady_clock::time_point now) {
     if (pending_launch_) return; // Waiting for a Steam account switch: the game is not started yet.
     const float age = std::chrono::duration<float>(now - *launch_animation_started_).count();
     if (emulation_intro_topmost_) {
-        if (age >= launch_animation::longest || IsIconic(hwnd_)) endLaunchAnimation();
+        if (IsIconic(hwnd_) || (age >= launch_animation::longest &&
+            (!launch_reveal_at_ || GetTickCount64() >= launch_reveal_at_))) endLaunchAnimation();
         return;
     }
     if (const HWND foreground = overlay_backend_.foreground(); foreground != hwnd_) {

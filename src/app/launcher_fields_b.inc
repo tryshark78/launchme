@@ -250,7 +250,9 @@
     std::optional<GameWindow> home_game_;
     Game next_home_game_;
     bool next_home_steam_ = false;
-    void controllerHome();
+    bool controllerHome();
+    uint64_t launch_reveal_at_ = 0; // Set on the first observation of the game's process.
+    static constexpr uint64_t launch_cover_ms = 30000;
     bool switchHomeGame(const Game& game, bool via_steam);
     void tickHomeTransition(float age);
     std::wstring launch_animation_title_;
@@ -273,6 +275,8 @@
     bool quick_circle_valid_ = false;
     struct SettingsMotion {
         Spring pill_top, pill_bottom, rail_focus, row, scroll, height;
+        int depth = -1;
+        float age = 0, direction = 1;
         int category = -1;
         bool valid = false;
     } settings_motion_;
@@ -304,6 +308,8 @@
     float wallpaper_zoom_ = 1.0f;
     bool settingsPicking() const;
     struct BoxGlide { SpringBox box; int key = -1; bool valid = false; };
+    BoxGlide wallpaper_glide_; // Wallpaper tile bounds, reset between pages.
+    void animateWallpaperFocus(float dt, bool& needs_paint);
     BoxGlide device_glide_, drawer_glide_, library_row_glide_, library_action_glide_; // Drawer: x relative to the drawer's left edge.
     BoxGlide psfive_action_glide_; // PSfive: the focus frame between "Graj" and "…".
     BoxGlide details_glide_, artwork_glide_; // Szczegóły: the focus between Back, the buttons and the cards; Zmień grafikę: its rail.

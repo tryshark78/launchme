@@ -114,7 +114,7 @@ void Launcher::rebuildXmb(bool keep_top, bool preserve_background) {
                 }
             } else if (category.id == "recent" && special_row) xmb_top_.insert(xmb_top_.end(), category.games.begin(), category.games.end());
             else if (category.id == "recent") {
-                const auto games = std::find_if(category.games.begin(), category.games.end(), [](const Game& game) { return !isGame(game); });
+                const auto games = std::find_if(category.games.begin(), category.games.end(), [](const Game& game) { return !isGame(game) && game.kind != GameKind::shop; });
                 xmb_top_.insert(xmb_top_.end(), category.games.begin(), games);
                 xmb_top_.insert(xmb_top_.end(), widgets.begin(), widgets.end());
                 xmb_top_.insert(xmb_top_.end(), games, category.games.end());
@@ -134,6 +134,8 @@ void Launcher::rebuildXmb(bool keep_top, bool preserve_background) {
         buildXmbPcColumns(stores);
         xmb_top_.insert(xmb_top_.begin(), widgets.begin(), widgets.end()); // No recent row yet: they lead.
         for (auto* group : {&collections, &stores, &consoles, &hidden}) xmb_top_.insert(xmb_top_.end(), group->begin(), group->end());
+        const auto shop = std::find_if(xmb_top_.begin(), xmb_top_.end(), [](const Game& tile) { return tile.kind == GameKind::shop; });
+        if (shop != xmb_top_.end()) std::rotate(xmb_top_.begin(), shop, shop + 1);
         Game settings;
         settings.name = tr(L"Ustawienia");
         settings.kind = GameKind::settings;

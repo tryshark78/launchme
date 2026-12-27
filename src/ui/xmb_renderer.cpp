@@ -187,6 +187,38 @@ void Renderer::drawXmbTileIcon(const GameCard& card, size_t index, float x, floa
         drawScreenshotGlyph(cx, cy, size * 0.42f, ink);
         return;
     }
+    if (card.game.kind == GameKind::shop) {
+        const auto square = D2D1::RectF(x, y, x + size, y + size);
+        const bool ps = context_->psfive || context_->xmb;
+        const auto accent = context_->snitch ? 0xD84908u : context_->flix ? 0xBA1427u :
+                            context_->psfive ? 0x006BC4u : context_->xmb ? 0x175898u : 0x30353Au;
+        brush(D2D1::ColorF(accent, transparency));
+        if (const auto shape = tileShape(square, tile_shape_)) target_->FillGeometry(shape.Get(), solid_.Get());
+        const auto white = gray(1.0f, transparency);
+        const float u = size / 100.0f;
+        brush(white);
+        target_->DrawEllipse(D2D1::Ellipse(D2D1::Point2F(cx, cy - 11*u), 11*u, 14*u), solid_.Get(), 3*u);
+        target_->FillRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(cx-24*u, cy-14*u, cx+24*u, cy+25*u), 3*u, 3*u), solid_.Get());
+        const auto mark = D2D1::ColorF(accent, transparency);
+        if (ps) {
+            const auto bar = [&](float a, float b, float c, float d) {
+                line(cx+a*u, cy+b*u, cx+c*u, cy+d*u, mark, 1.65f*u);
+            };
+            bar(-18,9,-14,2); bar(-14,2,-10,9); bar(-10,9,-18,9);
+            brush(mark);
+            target_->DrawEllipse(D2D1::Ellipse(D2D1::Point2F(cx-4.5f*u, cy+6*u), 3.5f*u, 3.5f*u), solid_.Get(), 1.65f*u);
+            bar(2,3,8,9); bar(2,9,8,3);
+            brush(mark);
+            target_->DrawRectangle(D2D1::RectF(cx+11*u,cy+3*u,cx+17*u,cy+9*u),solid_.Get(),1.65f*u);
+        } else if (context_->flix || context_->snitch) {
+            if (context_->flix) desktopGlyph(0xE768, cx, cy+6*u, 18*u, mark);
+            else {
+                line(cx-8*u, cy+5*u, cx+8*u, cy+5*u, mark, 3*u);
+                line(cx, cy-3*u, cx, cy+13*u, mark, 3*u);
+            }
+        }
+        return;
+    }
     if (card.game.kind == GameKind::music) {
         if (const auto shape = tileShape(D2D1::RectF(x, y, x + size, y + size), tile_shape_)) {
             brush(context_->music_playing ? uiAccent(0.14f * transparency) : gray(1, 0.06f * transparency));

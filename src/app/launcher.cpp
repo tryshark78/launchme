@@ -293,6 +293,9 @@ bool Launcher::initialize(HWND hwnd) {
     while (PeekMessageW(&ready_audio, hwnd_, audio_message, audio_message, PM_REMOVE))
         onAudio(std::unique_ptr<AudioMessage>(reinterpret_cast<AudioMessage*>(ready_audio.lParam)));
     runtime_started_ = true;
+#if defined(_WIN32) && !defined(LAUNCHME_UI_TEST)
+    loadPlayers();
+#endif
     psfive_intro_ = true; // Starting on PSfive: its start-up intro (psfive_layout::intro), once.
     volume_monitor_.start(work_);
 #ifdef _WIN32
@@ -976,6 +979,7 @@ void Launcher::tick() {
     if (psfive_intro_ && ((psfive && !cards_.empty() && arrived_ >= psfive_layout::intro::end) ||
         (!desktop_mode_ && settings_.home_layout == AppSettings::HomeLayout::psfive && screen_ != ScreenMode::shelves) ||
         settings_.home_layout != AppSettings::HomeLayout::psfive)) psfive_intro_ = false;
+    animateWallpaperFocus(dt, needs_paint);
     if (!desktop) animateFocus(dt, focus_x, focus_y, focus_w, focus_h, needs_paint);
     tickTour(dt, needs_paint);
     if (settingsOpen()) {
@@ -998,6 +1002,8 @@ void Launcher::tick() {
     const bool watched = windowWatched();
     const bool ambient = watched && (now - last_input_ < std::chrono::seconds(60) || visible_activity);
     if (ambient) ambient_time_ += dt;
+    tickPlayers(dt, watched, needs_paint);
+    if (watched && psfiveActive() && settings_.screen_transitions && library_focus_age_<.75f) needs_paint=true;
     // The desktop library repaints only for its own motion and visible activity (an install's bar).
     if ((ambient && !desktop && !cards_.empty() && (screen_ == ScreenMode::shelves || screen_ == ScreenMode::platform_games ||
         screen_ == ScreenMode::details || grid)) || (ambient && desktop && visible_activity) || (ambient && searching()) ||
@@ -1083,6 +1089,7 @@ void Launcher::tick() {
     // every frame while the window is watched; losing the foreground ends it.
     updateScreensaver(now, dt);
     if (screensaverActive()) needs_paint = true;
+    tickHomePreview(now, needs_paint);
     tickVideo(needs_paint); // After the screensaver: it stops the video the moment it starts.
     bool music_decorative = false;
     tickMusicPlayer(dt, needs_paint, music_decorative); // Built-in Soundtrack Player (before game music so it holds floor cleanly).

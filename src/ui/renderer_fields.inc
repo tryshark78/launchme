@@ -214,6 +214,10 @@
     static const Cover* artHolding(const std::vector<Cover>& slots, size_t index, const ImageBytes& still) {
         return index < slots.size() && slots[index].bitmap && slots[index].same(still) ? &slots[index] : nullptr;
     }
+    Cover player_images_[10];
+    struct WallpaperThumb { std::wstring path; Cover image; };
+    WallpaperThumb wallpaper_thumbs_[32];
+    Cover* wallpaperThumb(int index, const settings_ui::Choice& choice);
     Cover file_browser_preview_;
     Cover notification_cover_;
     Cover snitch_avatar_; // Snitch: the profile shortcut's picture (ViewContext::snitch_avatar).
@@ -515,6 +519,8 @@
     Microsoft::WRL::ComPtr<ID2D1LinearGradientBrush> category_rail_mask_;
     Microsoft::WRL::ComPtr<ID2D1LinearGradientBrush> quick_fade_; // Black rising from the bottom edge under the quick bar.
     Microsoft::WRL::ComPtr<ID2D1LinearGradientBrush> quick_ring_; // Quick bar focus ring: bright at the start point, faint opposite.
+    Microsoft::WRL::ComPtr<ID2D1Bitmap> station_light_, station_dust_;
+    int station_frame_ = -1;
     Microsoft::WRL::ComPtr<ID2D1LinearGradientBrush> psfive_shade_; // PSfive: the background darker under the row and the buttons.
     // Frosted glass: copies of the scene by size (the PSfive buttons and a dialog differ every
     // frame), the blur over the last one and where it was copied from (device pixels).

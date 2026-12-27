@@ -343,6 +343,11 @@
     bool videoHasAudibleSound() const;
     std::string game_music_key_;
     std::chrono::steady_clock::time_point game_music_since_{};
+    static constexpr auto preview_delay = std::chrono::seconds(2);
+    std::string home_preview_key_;
+    std::chrono::steady_clock::time_point home_preview_since_{};
+    bool home_preview_ready_ = false;
+    void tickHomePreview(std::chrono::steady_clock::time_point now, bool& needs_paint);
     bool game_music_requested_ = false;
     bool game_music_missing_ = false; // Confirmed no audio for game_music_key_: allow menu theme fallback.
     bool ytdlp_busy_ = false;

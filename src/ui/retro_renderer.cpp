@@ -193,7 +193,13 @@ void Renderer::drawRetro() {
             if (v.blink) arrow(r.left + 3 * px, cy, 1, text_ink);
         } else if (static_cast<int>(index) == v.row_hover) box(r.left - 3 * px, r.top + px, r.right, r.bottom - px, rgb(t.dim), px * 0.5f);
         const float tag_width = row.tag.empty() ? 0.0f : textAdvance(row.tag, retroFont(1)) + 4 * px;
-        textLine(row.name, r.left + 10 * px, cy + 1, r.right - r.left - 13 * px - tag_width, retroFont(0), text_ink);
+        const bool shop = cards_ && index < cards_->size() && (*cards_)[index].game.kind == GameKind::shop;
+        const float inset = shop ? 11 * px : 0;
+        if (shop) {
+            box(r.left + 11*px, cy - 2*px, r.left + 18*px, cy + 4*px, text_ink, px);
+            box(r.left + 13*px, cy - 4*px, r.left + 16*px, cy - 2*px, text_ink, px);
+        }
+        textLine(row.name, r.left + 10 * px + inset, cy + 1, r.right - r.left - 13 * px - tag_width - inset, retroFont(0), text_ink);
         if (!row.tag.empty()) textLine(row.tag, r.right - tag_width - 2 * px, cy + 1, tag_width, retroFont(1), text_ink, DWRITE_TEXT_ALIGNMENT_TRAILING);
     }
     // More above or below: tiny arrows at the list's right edge.

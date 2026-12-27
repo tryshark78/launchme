@@ -335,6 +335,23 @@ void Launcher::buildShelves() {
         if (settings_.home_tiles == AppSettings::HomeTiles::first) recent.games.insert(recent.games.begin(), specials.begin(), specials.end());
         else recent.games.insert(recent.games.end(), specials.begin(), specials.end());
     }
+    // UI fixtures for unrelated layouts use their original, fixed game coordinates.
+#ifdef LAUNCHME_UI_TEST
+    if (!desktop_mode_ && GetEnvironmentVariableW(L"LAUNCHME_TEST_STORE_TILE", nullptr, 0)) {
+#else
+    if (!desktop_mode_) {
+#endif
+        Game shop;
+        shop.kind = GameKind::shop;
+        shop.name = tr(L"Sklep");
+        recent.games.insert(recent.games.begin(), std::move(shop));
+        if (psfive) {
+            Game explore;
+            explore.kind = GameKind::explore;
+            explore.name = L"Обзор";
+            recent.games.insert(recent.games.begin() + 1, std::move(explore));
+        }
+    }
     categories_.push_back(std::move(recent));
     if (!settings_.enabled_pc_sources.empty() || has_drm_pc_games) {
         Category pcs{tr(L"Platformy PC")};

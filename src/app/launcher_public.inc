@@ -1,5 +1,23 @@
 // Public API and worker message handlers of Launcher (included inside class Launcher).
     ~Launcher();
+    std::vector<std::wstring> players_{L"Игрок 1"};
+    int player_ = 0, player_focus_ = 0;
+    bool player_picker_ = false, player_edit_ = false, player_chosen_ = false;
+    std::wstring player_text_, player_error_;
+    ImageBytes player_avatars_[8], player_draft_;
+    std::wstring player_storage_;
+    float player_usage_ = 0;
+    std::filesystem::path playerDirectory() const;
+    bool switchPlayer(int index);
+    void chooseAvatar();
+    bool savePlayerLook();
+    AudioClip player_enter_;
+    StationMotion player_motion_;
+    float station_time_ = 0;
+    void tickPlayers(float dt, bool watched, bool& repaint);
+    void loadPlayers();
+    void playerKey(int key);
+    bool playerInput(UINT message, WPARAM w, LPARAM l);
     bool initialize(HWND hwnd);
     void onLibrary(std::unique_ptr<LibraryMessage> library);
     void onLibraryWorkerError(std::unique_ptr<LibraryWorkerErrorMessage> message);

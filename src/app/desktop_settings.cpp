@@ -371,6 +371,14 @@ SheetHit Launcher::desktopSettingsHit(float x, float y) const {
     if (settingsPicking()) {
         const auto& item = settings_rows_[static_cast<size_t>(settings_state_.row())];
         const int count = static_cast<int>(item.pickList(settings_state_.tile).size());
+        if (item.id==settings_ui::Id::engine_library) {
+            const auto view=renderer_.viewport();
+            settings_ui::Layout grid{view.width,view.height};
+            grid.wallpaper_list=true;
+            const int i=grid.hitChoice(x,y,count,settings_state_.choice);
+            if(i>=0) return {K::dropdown_item,i};
+            return grid.picker(count).contains(x,y)?SheetHit{K::dropdown}:SheetHit{};
+        }
         const auto list = L.dropdown(desktopPickerAnchor(L), count);
         if (!list.contains(x, y)) return {};
         const int first = settings_sheet::Layout::firstChoice(count, settings_state_.choice, settings_state_.choice_first);
@@ -685,6 +693,10 @@ bool Launcher::desktopSheetWheel(float, float, int delta) {
         const auto& item = settings_rows_[static_cast<size_t>(settings_state_.row())];
         const int count = static_cast<int>(item.pickList(settings_state_.tile).size());
         // The wheel scrolls the list (two choices a notch); the highlighted choice stays among those shown.
+        if(settings_rows_[settings_state_.row()].id==settings_ui::Id::engine_library){
+            settingsMove(notches>0?-1:1);
+            return true;
+        }
         using settings_sheet::dropdown_visible;
         const int first = settings_sheet::Layout::firstChoice(count, settings_state_.choice, settings_state_.choice_first);
         const int moved = std::clamp(first - 2 * static_cast<int>(std::round(notches)), 0, std::max(0, count - dropdown_visible));

@@ -194,7 +194,9 @@ void Renderer::drawGlassy() {
                 } else {
                     brush(D2D1::ColorF(1.0f, 1.0f, 1.0f, is_sel ? 0.12f : 0.06f));
                     target_->FillRoundedRectangle(D2D1::RoundedRect(thumb_r, thumb_rad, thumb_rad), solid_.Get());
-                    if (i < covers_.size() && covers_[i].bitmap) {
+                    if (game.kind == GameKind::shop) {
+                        desktopGlyph(0xE719, thumb_r.left + ts * 0.5f, thumb_r.top + ts * 0.5f, ts * 0.64f, gray(0.95f));
+                    } else if (i < covers_.size() && covers_[i].bitmap) {
                         fillImage(covers_[i], thumb_r, thumb_rad, reveal(covers_[i]), false, nullptr, true);
                     } else {
                         const std::wstring initial = game.name.empty() ? L"?" : game.name.substr(0, 1);

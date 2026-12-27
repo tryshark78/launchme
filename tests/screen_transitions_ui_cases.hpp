@@ -18,9 +18,14 @@ int LauncherUiTest::screenTransitions(HWND window) {
     message->kind = CoverMessage::Kind::hero; message->key = gameKey(game);
     message->generation = app.jobs_->generation.load(); message->bytes = *hero;
     app.onCover(std::move(message));
+    bool repaint = false;
+    const auto focused = std::chrono::steady_clock::now() - std::chrono::seconds(2);
+    app.tickHomePreview(focused, repaint);
+    app.tickHomePreview(focused + std::chrono::milliseconds(1999), repaint);
     app.detail_ = 1; app.paint();
     if (app.renderer_.heroShownForTest()) return 5290;
-    Sleep(2050);
+    app.tickHomePreview(focused + std::chrono::seconds(2), repaint);
+    if (!repaint || !app.home_preview_ready_) return 5291;
     app.detail_ = 0; app.paint();
     app.detail_ = 1; app.paint();
     auto* bitmap = app.renderer_.heroBitmapForTest(app.selected_);
@@ -168,21 +173,25 @@ int LauncherUiTest::screenTransitions(HWND window) {
         std::ifstream input(file, std::ios::binary);
         const auto image = decodeImage(wic.Get(), std::vector<uint8_t>(std::istreambuf_iterator<char>(input), {}), {});
         if (!image.valid()) return 5227;
-        const float scale = renderer.viewport().scale;
+        // The 16:9 marker is centred and cropped to fill the window, independently of UI scale.
+        const float scale = std::max(image.width / 1600.f, image.height / 900.f);
+        const float dx = (image.width - 1600 * scale) * 0.5f, dy = (image.height - 900 * scale) * 0.5f;
+        const int x0 = std::max(0, int(dx + 1000 * scale)), x1 = std::min(int(image.width), int(dx + 1450 * scale));
+        const int y0 = std::max(0, int(dy + 90 * scale)), y1 = std::min(int(image.height), int(dy + 390 * scale));
         int peak = 0;
-        for (int y = int(90 * scale); y < int(390 * scale); ++y)
-            for (int x = int(1000 * scale); x < int(1450 * scale); ++x)
+        for (int y = y0; y < y1; ++y)
+            for (int x = x0; x < x1; ++x)
                 peak = std::max(peak, int(image.pixels[(size_t(y) * image.width + x) * 4 + 1]));
         if (peak < 20) return 5228;
         int left = int(image.width), top = int(image.height), right = 0, bottom = 0;
-        for (int y = int(90 * scale); y < int(390 * scale); ++y)
-            for (int x = int(1000 * scale); x < int(1450 * scale); ++x)
+        for (int y = y0; y < y1; ++y)
+            for (int x = x0; x < x1; ++x)
                 if (image.pixels[(size_t(y) * image.width + x) * 4 + 1] > peak / 2) {
                     left = std::min(left, x); right = std::max(right, x);
                     top = std::min(top, y); bottom = std::max(bottom, y);
                 }
-        if (std::abs(left / scale - 1100) > 3 || std::abs(top / scale - 125) > 3 ||
-            std::abs((right + 1) / scale - 1300) > 3 || std::abs((bottom + 1) / scale - 350) > 3) return 5229;
+        if (std::abs((left - dx) / scale - 1100) > 3 || std::abs((top - dy) / scale - 125) > 3 ||
+            std::abs((right + 1 - dx) / scale - 1300) > 3 || std::abs((bottom + 1 - dy) / scale - 350) > 3) return 5229;
     }
     // A target recreation drops GPU resources, but a newly rebound hero recovers.
     renderer.resetCovers(1, false); renderer.setHero(0, hero);

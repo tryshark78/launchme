@@ -381,7 +381,7 @@ void Renderer::paint(const std::vector<GameCard>& cards, size_t selected, bool s
             drawTrailerFullscreen();
             drawNotification();
             drawVolumeIndicator();
-            drawExitPrompt();
+            if (!context.players) drawExitPrompt();
             drawHints();
             drawWindowStrip();
             drawPadCursor();
@@ -396,6 +396,11 @@ void Renderer::paint(const std::vector<GameCard>& cards, size_t selected, bool s
             }
         }
         viewport_ = screen_viewport;
+        if (context.players) {
+            target_->SetTransform(D2D1::Matrix3x2F::Scale(viewport_.scale, viewport_.scale));
+            drawPlayers();
+            if(context.power_menu>=0 || context.exit_prompt>=0) drawExitPrompt();
+        }
         if (context.boot_video_alpha > 0.001f) drawBootVideo(context.boot_video_alpha, context.boot_video_fill, context.boot_video_color);
         if (context.exit_progress >= 0) drawExitTransition(context.exit_progress);
         crtFinish();

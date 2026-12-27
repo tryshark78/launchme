@@ -348,6 +348,8 @@ bool Renderer::createTargetResources() {
     for (auto& image : band_covers_) createBitmap(image);
     for (auto& image : switcher_covers_) createBitmap(image);
     createBitmap(snitch_avatar_);
+    for (auto& slot : player_images_) createBitmap(slot);
+    for (auto& entry : wallpaper_thumbs_) createBitmap(entry.image);
     createBitmap(companion_photo_);
     createBitmap(companion_photo_large_);
     for (auto& [id, image] : companion_feed_images_) createBitmap(image);
@@ -402,6 +404,8 @@ void Renderer::discardTarget() {
     for (auto& image : band_covers_) { image.bitmap.Reset(); image.brush.Reset(); }
     for (auto& image : switcher_covers_) { image.bitmap.Reset(); image.brush.Reset(); }
     snitch_avatar_.bitmap.Reset(); snitch_avatar_.brush.Reset();
+    for (auto& slot : player_images_) { slot.bitmap.Reset(); slot.brush.Reset(); }
+    for (auto& entry : wallpaper_thumbs_) { entry.image.bitmap.Reset(); entry.image.brush.Reset(); }
     companion_photo_.bitmap.Reset(); companion_photo_.brush.Reset();
     companion_photo_large_.bitmap.Reset(); companion_photo_large_.brush.Reset();
     for (auto& [id, image] : companion_feed_images_) { image.bitmap.Reset(); image.brush.Reset(); image.decoding.reset(); }
@@ -437,6 +441,7 @@ void Renderer::discardTarget() {
     saver_context_.Reset(); saver_context_checked_ = false; saver_layer_.Reset();
     saver_mask_.Reset(); saver_sheen_.Reset(); saver_shade_.Reset(); saver_shadow_.Reset(); saver_glows_.clear();
     category_backdrop_.Reset(); friends_backdrop_.Reset(); backdrop_fade_.Reset(); grid_mask_.Reset();
+    station_light_.Reset(); station_dust_.Reset(); station_frame_ = -1;
     category_rail_mask_.Reset(); category_rail_layer_.Reset(); quick_fade_.Reset(); quick_ring_.Reset(); quick_layer_.Reset(); psfive_shade_.Reset();
     for (auto& bitmap : frost_bitmaps_) bitmap.Reset();
     gradient_cache_.clear();
@@ -607,6 +612,8 @@ void Renderer::uploadDecoded() {
     for (auto& image : band_covers_) collect(image);
     for (auto& image : switcher_covers_) collect(image);
     collect(snitch_avatar_);
+    for (auto& slot : player_images_) collect(slot);
+    for (auto& entry : wallpaper_thumbs_) collect(entry.image);
     collect(companion_photo_);
     collect(companion_photo_large_);
     for (auto& [id, image] : companion_feed_images_) collect(image);

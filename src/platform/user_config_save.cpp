@@ -32,6 +32,8 @@ bool saveAppSettings(const AppSettings& settings, const std::filesystem::path& f
            << "launch_tv_mode=" << settings.launch_tv_mode << '\n'
            << "handheld_mode=" << settings.handheld_mode << '\n'
            << "handheld_detected=" << settings.handheld_detected << '\n'
+           << "ds4_auto=" << settings.ds4_auto << '\n'
+           << "betterjoy_auto=" << settings.betterjoy_auto << '\n'
            << "pad_cursor=" << settings.pad_cursor << '\n'
            << "pc_sources_detected=" << settings.pc_sources_detected << '\n'
            << "autostart=" << settings.autostart << '\n'
@@ -205,6 +207,8 @@ bool saveAppSettings(const AppSettings& settings, const std::filesystem::path& f
     output << "wallpaper_speed=" << settings.wallpaper_speed << '\n';
     output << "wallpaper_volume=" << settings.wallpaper_volume << '\n';
     output << "engine_enabled=" << settings.engine_enabled << '\n';
+    output << "ds4_folder=" << text_encoding::utf8Lenient(settings.ds4_folder.wstring()) << '\n'
+           << "betterjoy_folder=" << text_encoding::utf8Lenient(settings.betterjoy_folder.wstring()) << '\n';
     output << "engine_exe=" << text_encoding::utf8Lenient(settings.engine_exe.wstring()) << '\n';
     output << "engine_project=" << text_encoding::utf8Lenient(settings.engine_project.wstring()) << '\n';
     output << "wallpaper_file=" << text_encoding::utf8Lenient(settings.wallpaper_file.wstring()) << '\n';

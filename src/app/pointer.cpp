@@ -1,5 +1,6 @@
 // Mouse clicks and hover hit testing across every screen and overlay.
 #include "launcher.hpp"
+#include "../ui/explore_grid.hpp"
 #include "../ui/category_menu.hpp"
 #include "../ui/category_rail.hpp"
 #include "../ui/context_menu.hpp"
@@ -455,6 +456,9 @@ bool Launcher::hoverButton(float mouse_x, float mouse_y) const {
                                     (layout.import_help && layout.secretBrowse().contains(x, y));
         if (settings_state_.editing && !settings_rows_.empty() && settings_rows_[settings_state_.row()].picker())
             return layout.hitChoice(x, y, static_cast<int>(settings_rows_[settings_state_.row()].pickList(settings_state_.tile).size()), settings_state_.choice) >= 0;
+        if (!desktop_mode_ && settings_.home_layout == AppSettings::HomeLayout::psfive && !settings_state_.options &&
+            !settings_state_.subpage() && !settings_state_.pageBackFocused())
+            return layout.stationHit(x,y)>=0 || layout.backButton().contains(x,y);
         return layout.hitRail(x, y) >= 0 || layout.backButton().contains(x, y) || (settings_state_.subpage() && layout.pageBack().contains(x, y)) ||
                (settings_save_failed_ && layout.saveStatus().contains(x, y)) ||
                layout.hitRow(x, y, static_cast<int>(settings_rows_.size()), settings_state_.offset()) >= 0;
@@ -540,7 +544,7 @@ bool Launcher::hoverButton(float mouse_x, float mouse_y) const {
     }
     if (categoryRailActive() && category_rail::Layout{view.width, view.height, categories_.size(), category_}.hit(x, y) >= 0) return true;
     if (psfiveActive() && !menu_open_ && (psfive_details_hover_section_ >= 0 || (psfiveDetailsShown() && (psfive_shot_view_ || psfive_text_view_ || psfive_card_modal_)) ||
-        (psfiveButtons() && psfive_layout::hitAction(x, y, view.height, psfiveScale(), psfiveRaise()) >= 0) ||
+        (exploring() ? explore_grid::Layout(view.width,view.height).hit(x,y)>=0 : psfiveButtons() && psfive_layout::hitAction(x, y, view.height, psfiveScale(), psfiveRaise()) >= 0) ||
         (psfive_corner_ < 0.5f && psfive_layout::hitTop(x, y, view.width, settings_.psfive_clock) >= 0) || renderer_.psfiveTabAt(x, y) >= 0)) return true;
     if (retroPointerTarget(x, y) || weePointerTarget(x, y)) return true;
     if (glassyActive() && !menu_open_) {
@@ -807,6 +811,12 @@ void Launcher::mouseMove(float mouse_x, float mouse_y) {
             (settings_rows_.empty() || !Layout::hasDangerBadge(settings_rows_[settings_state_.row()]));
         const int row = modal_edit || customEditorOpen() || friends_open_ ? -1 : layout.hitRow(x, y, static_cast<int>(settings_rows_.size()), settings_state_.offset());
         int option = -1;
+        if (settingsPicking() && layout.wallpaper_list) {
+            const int count = static_cast<int>(settings_rows_[settings_state_.row()].choices.size());
+            option = layout.hitChoice(x, y, count, settings_state_.choice);
+            // Crossing a gutter must not send the frame back to the applied tile.
+            if (option < 0 && layout.picker(count).contains(x, y)) option = settings_preview_.option;
+        }
         if (row >= 0 && settings_rows_[row].control == Control::layout && layout.layoutBand(row, settings_state_.offset()).contains(x, y)) {
             const float first = layout.layoutFirstOf(row, settings_rows_[row].choice);
             for (int i = 0; i < home_layout_count; ++i) if (layout.layoutOption(row, settings_state_.offset(), i, first).contains(x, y)) option = i;

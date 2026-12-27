@@ -950,6 +950,7 @@ void Renderer::drawHomeTabs() {
 
 // The small LB / RB (L1 / R1, L / R, PgUp / PgDn) key caps beside the strip.
 float Renderer::drawShoulderHint(bool next, float edge, float cy, float alpha) {
+    if (context_->hint_device==HintDevice::keyboard) return 0;
     const auto device = context_->hint_device;
     const wchar_t* caption = device == HintDevice::keyboard ? (context_->qe_categories ? (next ? L"E" : L"Q") : (next ? L"PgDn" : L"PgUp")) :
                              device == HintDevice::playstation ? (next ? L"R1" : L"L1") :

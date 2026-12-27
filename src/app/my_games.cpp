@@ -16,7 +16,7 @@ using custom_game_ui::Item;
 using custom_game_ui::Poster;
 
 namespace {
-std::filesystem::path customGamesFile() { return userConfigDirectory() / L"custom-games.json"; }
+
 // Posters matched for names typed in the editor, before any game holds them; emptied as it closes.
 std::filesystem::path posterPreviewCache() { return coverCacheDirectory().parent_path() / L"artwork" / L"editor-preview"; }
 constexpr uint64_t poster_delay_ms = 500; // The typed name rests this long before its poster is looked up.
@@ -34,7 +34,7 @@ static_assert(field_limits[custom_game_ui::field_count - 1] > 0, "every field of
 // --- Library ----------------------------------------------------------------
 
 void Launcher::loadCustomGames() {
-    custom_games_ = custom_games::load(customGamesFile()).games;
+    custom_games_ = custom_games::load(playerDirectory() / L"custom-games.json").games;
     custom_installed_.clear();
     rebuildCustomLibrary();
     refreshCustomGames();
@@ -518,7 +518,7 @@ void Launcher::customEditorSave() {
         previous = custom_games::makeGame(*existing, true);
         next[static_cast<size_t>(existing - custom_games_.begin())] = entry;
     } else next.push_back(entry);
-    if (!custom_games::save(next, customGamesFile())) { fail(tr(L"Nie udało się zapisać listy gier."), Item::save); return; }
+    if (!custom_games::save(next, playerDirectory() / L"custom-games.json")) { fail(tr(L"Nie udało się zapisać listy gier."), Item::save); return; }
     custom_games_ = std::move(next);
     // A new file is assumed present until the worker has checked it.
     if (!previous || previous->play_action.target != entry.path.wstring()) custom_installed_.erase(entry.id);
@@ -664,7 +664,7 @@ bool Launcher::removeCustomGame(const std::string& id) {
     if (existing == custom_games_.end()) return true; // Gone already.
     auto next = custom_games_;
     next.erase(next.begin() + (existing - custom_games_.begin()));
-    if (!custom_games::save(next, customGamesFile())) return false;
+    if (!custom_games::save(next, playerDirectory() / L"custom-games.json")) return false;
     const auto game = custom_games::makeGame(*existing, true);
     custom_games_ = std::move(next);
     custom_installed_.erase(game.source_id);
@@ -685,7 +685,7 @@ std::string Launcher::addCustomGame(custom_games::Entry entry) {
     if (entry.id.empty() || custom_games::validate(entry) != custom_games::Problem::none) return {};
     auto next = custom_games_;
     next.push_back(entry);
-    if (!custom_games::save(next, customGamesFile())) return {};
+    if (!custom_games::save(next, playerDirectory() / L"custom-games.json")) return {};
     custom_games_ = std::move(next);
     applyCustomGames();
     refreshCustomGames();

@@ -2,6 +2,7 @@
 // the artwork sources of "Zmień grafikę", the wallpaper, the home's special tiles, PSfive's
 // details, the large game menu and Metro's light theme.
 #include "launcher.hpp"
+#include "integration_folders.hpp"
 #include "../library/steam.hpp"
 #include "../platform/file_dialog.hpp"
 #include "../artwork/wallpaper_sources.hpp"
@@ -330,6 +331,46 @@ bool Launcher::settingsExtraChoose(const Row& row) {
 
 // The action rows: the wallpaper picker and "Bez tapety"; false: not one of them.
 bool Launcher::settingsExtraActivate(const Row& row) {
+#ifdef _WIN32
+    for (const auto& program : integration_folders::programs) {
+        if (row.id != program.id) continue;
+        const auto apply = [this, program](const std::filesystem::path& folder) {
+            if (!settingsOpen() || folder.empty()) return;
+            const auto exe = folder / program.executable;
+            std::error_code ec;
+            if (!folder.is_absolute() || !std::filesystem::is_regular_file(exe, ec)) {
+                showNotification(NotificationKind::error, program.name,
+                                 std::wstring(tr(L"Nie znaleziono pliku")) + L": " + program.executable);
+                return;
+            }
+            if (program.id == Id::eden_folder) {
+                settings_.emulator_overrides["eden"].program = exe;
+                startRomScan();
+            } else if (program.id == Id::engine_folder) {
+                settings_.engine_exe = exe;
+                engine_projects_.clear();
+                applyWallpaper();
+            } else {
+                (program.id == Id::ds4_folder ? settings_.ds4_folder : settings_.betterjoy_folder) = folder;
+                syncPadHelpers();
+            }
+            settingsChanged();
+            audio_.context();
+        };
+        file_browser::Request request;
+        request.mode = file_browser::Mode::folder;
+        request.title = std::wstring(tr(L"Wybierz folder")) + L" · " + program.executable;
+        request.initial = program.folder(settings_);
+        std::error_code ec;
+        if (!std::filesystem::is_directory(request.initial, ec)) request.initial.clear();
+        request.native = [this, initial = request.initial, title = request.title] {
+            return pickPath(hwnd_, true, title, {}, {}, false, initial);
+        };
+        if (pick_path_) apply(pick_path_(hwnd_, true, request.initial));
+        else openFileBrowser(std::move(request), apply);
+        return true;
+    }
+#endif
     if (emulationSettingsActivate(row)) return true; // Folder ROM-ów (emulation_library.cpp).
     if (gameModsSettingsActivate(row)) return true;  // Uruchamianie → Mody gier: Pobrane mody (game_mods.cpp).
     // Biblioteka → Co pokazywać → Wykluczone gry (collections.cpp): back to the library, one or all.
@@ -367,7 +408,7 @@ bool Launcher::settingsExtraActivate(const Row& row) {
         auto projects = wallpaper_sources::installedProjects(libraries, settings_.engine_exe);
         engine_projects_.clear();
         for (auto& item : projects.assets)
-            engine_projects_.push_back({std::move(item.title), 0, false, std::move(item.url)});
+            engine_projects_.push_back({std::move(item.title), 0, false, std::move(item.url), std::move(item.thumbnail)});
         buildSettingsRows();
         if (engine_projects_.empty()) {
             showNotification(NotificationKind::error, L"Wallpaper Engine", tr(L"No installed wallpapers found"));

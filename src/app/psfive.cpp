@@ -10,6 +10,7 @@
 // bar); LB/RB change the tab; Down from the buttons opens the quick bar, or with Szczegóły pod rzędem
 // (on by default) scrolls to the game's details and the quick bar opens from above the tabs.
 #include "launcher.hpp"
+#include "../ui/explore_grid.hpp"
 #include "../ui/psfive_layout.hpp"
 #include "../ui/grid_layout.hpp"
 
@@ -48,11 +49,11 @@ bool Launcher::psfiveAllTile() const {
 bool Launcher::psfiveButtons() const {
     if (selected_ >= cards_.size()) return false;
     const auto& game = cards_[selected_].game;
-    return isGame(game) && game.kind != GameKind::catalog;
+    return exploring() || (isGame(game) && game.kind != GameKind::catalog);
 }
 
 void Launcher::psfiveFocusAction(int action) {
-    const int next = action >= 0 && psfiveButtons() ? std::min(action, psfive_layout::action_count - 1) : -1;
+    const int next = action >= 0 && psfiveButtons() ? std::min(action, exploring()?7:psfive_layout::action_count - 1) : -1;
     if (next >= 0) psfive_top_ = -1;
     if (next == psfive_action_) return;
     psfive_action_ = next;
@@ -118,6 +119,7 @@ void Launcher::psfiveTopActivate() {
     if (psfive_top_ < psfiveTabCount()) openCategoryMenu();
     else if (psfive_top_ - psfiveTabCount() == psfive_layout::top_search) openSearch();
     else if (psfive_top_ - psfiveTabCount() == psfive_layout::top_notifications) toggleNotificationCenter();
+    else if (psfive_top_ - psfiveTabCount() == psfive_layout::top_profile) playerInput(WM_KEYDOWN, VK_F9, 0);
     else openSettings();
 }
 
@@ -140,6 +142,7 @@ bool Launcher::psfiveAccept() {
     if (psfiveTopFocused()) { psfiveTopActivate(); return true; }
     if (psfiveDetailsShown()) { psfiveDetailsAccept(); return true; }
     if (psfiveActions()) { psfiveActivate(); return true; }
+    if(exploring()){ psfiveFocusAction(0); audio_.navigate(); return true; }
     // The library, "Wszystkie" and store/console tiles open at once (launch()).
     if (!psfiveButtons()) return false;
     // A game: its details (Szczegóły), else launches at once (Uruchom / instaluj). Down still reaches "Graj" / "…".
@@ -156,6 +159,29 @@ bool Launcher::psfiveOpensDetails() const {
 
 void Launcher::psfiveActivate() {
     if (!psfiveActions()) return;
+    if(exploring()){
+        const int i=psfive_action_;
+        psfiveFocusAction(-1);
+        switch(i){
+        case 0: openProfile(); break;
+        case 1: case 2:
+            settings_state_.category=int(i==1?settings_ui::Category::controllers:settings_ui::Category::storage);
+            openSettings();
+            settings_state_.enter(int(settings_rows_.size()));
+            settingsPreviewFocus();
+            break;
+        case 3: openScreenshots(); break;
+        case 4: toggleFriendsDrawer(); break;
+        case 5:
+            for(size_t j=0;j<cards_.size();++j) if(isGame(cards_[j].game)){
+                focusCard(j,false); audio_.navigate(); return;
+            }
+            navigationBoundary(); break;
+        case 6: openGlance(); break;
+        case 7: openDownloads(); break;
+        }
+        return;
+    }
     if (psfive_action_ == 1) { // "…": the game menu, unfolding from the button.
         openContextMenu();
         library_menu_from_action_ = menu_open_;
@@ -178,6 +204,7 @@ void Launcher::psfiveHorizontal(int amount) {
         InvalidateRect(hwnd_, nullptr, FALSE);
         return;
     }
+    if(exploring()){ exploreMove(amount,0); return; }
     const int next = std::clamp(psfive_action_ + amount, 0, psfive_layout::action_count - 1);
     if (next == psfive_action_) { navigationBoundary(); return; }
     psfive_action_ = next;
@@ -201,6 +228,7 @@ void Launcher::psfiveVertical(int amount) {
         return;
     }
     if (psfiveActions()) {
+        if(exploring()){ exploreMove(0,amount); return; }
         // The buttons: Up back to the row, Down to the details (or the quick bar under them).
         if (amount < 0) { psfiveFocusAction(-1); audio_.navigate(); }
         else if (details) psfiveOpenDetails();
@@ -227,6 +255,7 @@ void Launcher::psfiveClickCard(size_t index, bool double_click) {
     if (!moved && psfiveHubWanted()) { psfiveCloseDetails(false); psfiveFocusAction(-1); audio_.navigate(); return; }
     const auto game = cards_[index].game;
     if (game.kind == GameKind::all) { openLibrary(); return; }
+    if (exploring()) { psfiveFocusAction(0); audio_.navigate(); return; }
     if (specialTile(game)) { launch(); return; } // Glance, Tarot, Towarzyszka, Dodaj grę as tiles: one click.
     if (game.kind == GameKind::category) { openCategoryLibrary(game.source_id); return; }
     if (game.kind == GameKind::platform || game.kind == GameKind::pc_platform) {
@@ -252,6 +281,11 @@ void Launcher::psfiveClickCard(size_t index, bool double_click) {
 }
 
 void Launcher::psfiveHover(float x, float y) {
+    if(psfiveActive() && exploring() && !menu_open_ && !friends_open_ && !quick_open_ && !category_menu_open_){
+        const auto v=renderer_.viewport();
+        const int hit=explore_grid::Layout(v.width,v.height).hit(x,y);
+        if(hit>=0) psfiveFocusAction(hit);
+    }
     int hover_sec = -1, hover_idx = -1;
     if (psfiveDetailsShown() && !psfive_shot_view_ && !psfive_text_view_ && !psfive_card_modal_ && !achievementsOpen() && !menu_open_ && !friends_open_) {
         const auto view = renderer_.viewport();
@@ -320,7 +354,17 @@ bool Launcher::psfiveClick(float x, float y, bool double_click) {
         if (double_click) return true;
         if (item == psfive_layout::top_search) openSearch();
         else if (item == psfive_layout::top_notifications) toggleNotificationCenter();
+        else if (item == psfive_layout::top_profile) {
+            psfiveFocusTop(psfiveTabCount()+item);
+            psfiveTopActivate();
+        }
         else openSettings();
+        return true;
+    }
+    if(exploring()){
+        const int hit=explore_grid::Layout(view.width,view.height).hit(x,y);
+        if(hit<0) return false;
+        if(!double_click){ psfiveFocusAction(hit); psfiveActivate(); }
         return true;
     }
     if (!psfiveButtons()) return false;
@@ -331,4 +375,12 @@ bool Launcher::psfiveClick(float x, float y, bool double_click) {
     psfiveActivate();
     InvalidateRect(hwnd_, nullptr, FALSE);
     return true;
+}
+
+void Launcher::exploreMove(int x,int y){
+    const auto v=renderer_.viewport();
+    const int next=explore_grid::Layout(v.width,v.height).move(psfive_action_,x,y);
+    if(next==psfive_action_) { navigationBoundary(); return; }
+    psfiveFocusAction(next);
+    audio_.navigate();
 }

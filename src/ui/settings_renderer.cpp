@@ -2,6 +2,8 @@
 #include "renderer_internal.hpp"
 #include "brand_icons.hpp"
 #include "desktop_view.hpp"
+#include "../platform/file_io.hpp"
+#include "settings_entry.hpp"
 
 #include <algorithm>
 #include <array>
@@ -56,13 +58,25 @@ bool Renderer::drawSystemLogo(const std::wstring& file, D2D1_RECT_F box, float a
 // Every row is a title/description group centred on the row's centre line; the
 // controls on the right share that line. No rules or dividers: fills and focus
 // outlines carry the structure.
+Renderer::Cover* Renderer::wallpaperThumb(int index, const settings_ui::Choice& choice) {
+    if (choice.thumbnail.empty() || index < 0) return nullptr;
+    auto& entry = wallpaper_thumbs_[static_cast<size_t>(index) % std::size(wallpaper_thumbs_)];
+    if (entry.path != choice.thumbnail) {
+        entry.path = choice.thumbnail;
+        entry.image = {};
+        entry.image.pixels = shareImage(file_io::readBytes(entry.path, 8 * 1024 * 1024));
+    }
+    return dialogImage(entry.image, entry.image.pixels);
+}
+
 void Renderer::drawSettings() {
     using namespace settings_ui;
     target_->Clear(D2D1::ColorF(0.022f, 0.024f, 0.030f));
     // The last game's background, frosted and dimmed behind the whole screen (Efekt szkła).
-    drawBackground();
-    drawFrostedBackdrop(1);
+    if (context_->ps_style) drawStationSky();
+    else { drawBackground(); drawFrostedBackdrop(1); }
     if (!context_->settings_rows) return;
+    SettingsEntry entry(target_.Get(),context_->settings_entry,context_->settings_direction);
     const auto& rows = *context_->settings_rows;
     const auto& state = context_->settings_state;
     const auto layout = Layout::of(viewport_.width, viewport_.height, state, rows);
@@ -135,50 +149,80 @@ void Renderer::drawSettings() {
         textLine(on ? tr(L"Włączone") : tr(L"Wyłączone"), label_right - 148, y, 148, body, palette::stateLabel(locked),
                  DWRITE_TEXT_ALIGNMENT_TRAILING);
     };
+    if (context_->ps_style && !state.options && !state.subpage() && !state.pageBackFocused()) {
+        const auto back=layout.backButton();
+        drawBackArrow(box(back),gray(1,.86f),6);
+        textLine(tr(L"Ustawienia"),110,middle(back),viewport_.width-180,heading,gray(1,.95f));
+        const auto& motion=context_->settings_motion;
+        const float step=layout.stationCategory(1).top-layout.stationCategory(0).top;
+        auto bounds=layout.stationCategory(state.category);
+        if (motion && !state.backFocused()) {
+            float shift=(motion->pill_top-layout.categoryRail(state.category).top)*step/layout.categoryStep();
+            bounds.top+=shift; bounds.bottom+=shift;
+        }
+        if (state.backFocused()) outline(back,gray(1,.85f),2,18);
+        else {
+            fill(bounds,gray(1,.055f),4);
+            outline(bounds,D2D1::ColorF(.79f,.86f,.99f,.64f),2,4);
+        }
+        for(int i=0;i<static_cast<int>(categories.size());++i) {
+            const auto r=layout.stationCategory(i);
+            const float y=middle(r);
+            const auto ink=gray(1,state.category==i?1.f:.87f);
+            line(r.left+15,r.bottom+1,r.right-15,r.bottom+1,gray(1,.068f),1);
+            drawSettingsIcon(i,r.left+40,y,ink);
+            textLine(tr(categories[i].title),r.left+84,y,r.right-r.left-112,psfive_summary_font_.Get(),ink);
+        }
+        return;
+    }
     // Keep a little light in the rail over dark artwork while still shading a bright backdrop.
     const float edge = layout.railRight() + 8;
     const bool frosted = glass_level_ > 0.001f;
     brush(frosted ? D2D1::ColorF(0.073f, 0.078f, 0.088f, 0.4f) : D2D1::ColorF(0.065f, 0.07f, 0.08f, 1));
-    target_->FillRectangle(D2D1::RectF(0, 0, edge, viewport_.height), solid_.Get());
+    if (!context_->ps_style) target_->FillRectangle(D2D1::RectF(0, 0, edge, viewport_.height), solid_.Get());
     // The heading beside Back (a dot at the top, as on the other screens).
-    textGroup(tr(L"Ustawienia"), {}, 108, Layout::heading_cap_top, layout.railRight() - 114, heading, gray(0.96f), body, gray(0.55f), 1, true);
+    if (!context_->ps_style) textGroup(tr(L"Ustawienia"), {}, 108, Layout::heading_cap_top, layout.railRight() - 114, heading, gray(0.96f), body, gray(0.55f), 1, true);
     // Rail pill: solid white while the rail has focus, a faint fill while the rows do. It glides
     // between categories and down to Back (context_->settings_motion, src/app/focus_motion.cpp);
     // labels under it turn dark as it passes.
     const auto& motion = context_->settings_motion;
     const auto back = layout.backButton();
-    const auto pill_target = state.backFocused() ? back : layout.categoryRail(state.category);
     const float solid = motion ? motion->rail_focus : (state.options || state.pageBackFocused()) ? 0.0f : 1.0f;
-    const Rect pill{pill_target.left, motion ? motion->pill_top : pill_target.top, pill_target.right, motion ? motion->pill_bottom : pill_target.bottom};
-    drawButtonGlass(box(back), 1, false); // Back: a glass pill, the rail's white pill glides onto it.
-    fill(pill, gray(std::lerp(1.0f, 0.91f, solid), std::lerp(0.07f, 1.0f, solid)), (pill.bottom - pill.top) * 0.5f);
-    for (int i = 0; i < static_cast<int>(categories.size()); ++i) {
-        const auto r = layout.categoryRail(i);
-        const float y = middle(r);
-        if (state.category == i && solid < 0.999f)
-            fill({r.left + 10, y - 10, r.left + 13, y + 10}, D2D1::ColorF(accent.r, accent.g, accent.b, 1.0f - solid), 1.5f);
-    }
-    // Labels light everywhere, then dark again clipped to the solid pill: the colour flips exactly
-    // under the pill's edge while it slides.
-    const auto labels = [&](bool on_pill) {
+    if (context_->ps_style) {
+        if(!state.subpage()) drawBackArrow(box(back),gray(1,.9f),6);
+    } else {
+        const auto pill_target = state.backFocused() ? back : layout.categoryRail(state.category);
+        const Rect pill{pill_target.left, motion ? motion->pill_top : pill_target.top, pill_target.right, motion ? motion->pill_bottom : pill_target.bottom};
+        drawButtonGlass(box(back), 1, false); // Back: a glass pill, the rail's white pill glides onto it.
+        fill(pill, gray(std::lerp(1.0f, 0.91f, solid), std::lerp(0.07f, 1.0f, solid)), (pill.bottom - pill.top) * 0.5f);
         for (int i = 0; i < static_cast<int>(categories.size()); ++i) {
             const auto r = layout.categoryRail(i);
             const float y = middle(r);
-            const bool active = state.category == i;
-            const float base = active ? 0.96f : 0.57f;
-            const auto ink = gray(on_pill ? std::lerp(base, 0.08f, solid) : base);
-            drawSettingsIcon(i, r.left + 34, y, ink);
-            textLine(tr(categories[i].title), r.left + 62, y, r.right - r.left - 80, category_font_.Get(), ink);
+            if (state.category == i && solid < 0.999f)
+                fill({r.left + 10, y - 10, r.left + 13, y + 10}, D2D1::ColorF(accent.r, accent.g, accent.b, 1.0f - solid), 1.5f);
         }
-        drawBackArrow(box(back), gray(on_pill ? std::lerp(0.96f, 0.08f, solid) : 0.96f, 0.92f), 6.0f);
-    };
-    labels(false);
-    if (solid > 0.004f) {
-        target_->PushAxisAlignedClip(box(pill), D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
-        labels(true);
-        target_->PopAxisAlignedClip();
-    }
+        // Labels light everywhere, then dark again clipped to the solid pill: the colour flips exactly
+        // under the pill's edge while it slides.
+        const auto labels = [&](bool on_pill) {
+            for (int i = 0; i < static_cast<int>(categories.size()); ++i) {
+                const auto r = layout.categoryRail(i);
+                const float y = middle(r);
+                const bool active = state.category == i;
+                const float base = active ? 0.96f : (context_->ps_style ? .80f : .57f);
+                const auto ink = gray(on_pill ? std::lerp(base, 0.08f, solid) : base);
+                drawSettingsIcon(i, r.left + 34, y, ink);
+                textLine(tr(categories[i].title), r.left + 62, y, r.right - r.left - 80, category_font_.Get(), ink);
+            }
+            drawBackArrow(box(back), gray(on_pill ? std::lerp(0.96f, 0.08f, solid) : 0.96f, 0.92f), 6.0f);
+        };
+        labels(false);
+        if (solid > 0.004f) {
+            target_->PushAxisAlignedClip(box(pill), D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
+            labels(true);
+            target_->PopAxisAlignedClip();
+        }
 
+    }
     // Heading with its description directly beneath (one line); Layout::listTop() leaves the same gap below either.
     float heading_left = left;
     if (state.subpage()) {
@@ -214,7 +258,8 @@ void Renderer::drawSettings() {
                  gray(1, 0.08f), 1.5f);
             r.left += 36.0f * static_cast<float>(rows[i].indent);
         }
-        fill(r, gray(1, rows[i].control == Control::fold ? 0.07f : 0.034f), 16);
+        if (context_->ps_style) line(r.left+14,r.bottom,r.right-14,r.bottom,gray(1,0.08f),1);
+        else fill(r, gray(1, rows[i].control == Control::fold ? 0.07f : 0.034f), 16);
         if (context_->settings_flash_row == i && context_->settings_flash_level > 0.004f) {
             fill(r, uiAccent(0.20f * context_->settings_flash_level), 16);
             outline(r, uiAccent(0.92f * context_->settings_flash_level), 2.0f, 16);
@@ -226,7 +271,11 @@ void Renderer::drawSettings() {
         const Rect highlight{row_left, row_top, right, row_top + (row_motion ? motion->height : layout.rowHeight(state.row()))};
         const float shown = 1.0f - solid;
         // A lighter card, no outline; the accent frame only while the row's value is being edited.
-        fill(highlight, gray(1, 0.10f * shown), 16);
+        if (context_->ps_style) {
+            fill(highlight, gray(1, 0.075f * shown), 5);
+            outline(highlight, D2D1::ColorF(0.78f,0.87f,1.f,0.75f*shown), 2, 5);
+            line(highlight.left+6,highlight.bottom-2,highlight.right-6,highlight.bottom-2,gray(1,0.14f*shown),2);
+        } else fill(highlight, gray(1, 0.10f * shown), 16);
         if (rows[state.row()].lifted) {
             // Being moved: a glow around the row (it breathes slowly), then the accent frame.
             const float breath = 0.75f + 0.25f * std::sin(elapsed_ * 3.0f);
@@ -605,6 +654,10 @@ void Renderer::drawSettings() {
     const int current = state.editing ? state.choice : context_->settings_picker_choice;
     const auto& choices = item.pickList(tile);
     const int count = static_cast<int>(choices.size());
+    if (item.id==Id::engine_library) {
+        drawWallpaperGrid(item,current,state.editing?context_->settings_preview_option:-1,ease);
+        return;
+    }
     const float lift = (1 - ease) * 22;
     const auto shift = [&](Rect r) { r.top += lift; r.bottom += lift; return r; };
     const auto faded = [&](float value, float alpha = 1) { return gray(value, alpha * ease); };
@@ -685,4 +738,47 @@ void Renderer::fitSettingsDescriptions(std::vector<settings_ui::Row>& rows, cons
         if (row.tags.empty()) row.lines = wrapped > 2 ? std::min(wrapped, 4) : 0; // Two lines fit a standard row.
         else row.lines = wrapped >= 2 ? std::min(wrapped, 3) + 1 : 0;
     }
+}
+
+void Renderer::drawWallpaperGrid(const settings_ui::Row& item,int current,int hover,float ease) {
+    using namespace settings_ui;
+    Layout grid{viewport_.width,viewport_.height};
+    grid.wallpaper_list=true;
+    const int count=int(item.choices.size());
+    const auto panel=grid.picker(count);
+    const int first=grid.firstChoice(count,current), end=std::min(first+grid.visibleChoices(),count);
+    const auto fill=[&](Rect r,float tone,float alpha,float radius){
+        brush(gray(tone,alpha*ease));
+        target_->FillRoundedRectangle(D2D1::RoundedRect(box(r),radius,radius),solid_.Get());
+    };
+    fill({0,0,grid.width,grid.height},0,.76f,0);
+    fill(panel,.064f,1,16);
+    textLine(item.pickTitle(0),panel.left+24,panel.top+39,panel.right-panel.left-150,
+             category_font_.Get(),gray(1,ease));
+    textLine(std::to_wstring(current+1)+L" / "+std::to_wstring(count),panel.right-134,panel.top+39,110,
+             settings_body_font_.Get(),gray(.85f,ease),DWRITE_TEXT_ALIGNMENT_TRAILING);
+    for(int i=first;i<end;++i){
+        auto r=grid.choice(i,count,current);
+        const float y=(1-ease)*16;
+        r.top+=y; r.bottom+=y;
+        fill(r,.16f,1,6);
+        if(auto* image=wallpaperThumb(i,item.choices[i])) fillImage(*image,box(r),6,ease,false,nullptr);
+        else desktopGlyph(L'\xEB9F',(r.left+r.right)/2,middle(r)-12,28,gray(.75f,ease));
+        fill({r.left,r.bottom-34,r.right,r.bottom},0,.78f,4);
+        textLine(item.choices[i].label,r.left+6,r.bottom-17,r.right-r.left-12,
+                 settings_body_font_.Get(),gray(1,ease),DWRITE_TEXT_ALIGNMENT_CENTER);
+        if(i==item.choice){
+            fill({r.left+6,r.top+6,r.left+34,r.top+34},0,.85f,14);
+            desktopGlyph(L'\xE73E',r.left+20,r.top+20,16,gray(1,ease));
+        }
+    }
+    if (first >= end) return;
+    auto r = grid.choice(hover >= first && hover < end ? hover : current, count, current);
+    if (context_->wallpaper_glide) {
+        const auto& b = *context_->wallpaper_glide;
+        r = {b.left, b.top, b.right, b.bottom};
+    }
+    const float y = (1-ease)*16;
+    brush(gray(1,ease));
+    target_->DrawRoundedRectangle(D2D1::RoundedRect(box({r.left-2,r.top+y-2,r.right+2,r.bottom+y+2}),8,8),solid_.Get(),3);
 }

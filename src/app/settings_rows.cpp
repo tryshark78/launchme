@@ -1,6 +1,7 @@
 // Settings row definitions and presentation; interaction and persistence live in settings.cpp.
 // Settings 2.0: every category is split into titled sections (Row::section on a section's first row).
 #include "launcher.hpp"
+#include "integration_folders.hpp"
 #include "../platform/etw_access.hpp"
 #include "../platform/flac.hpp"
 #include "../platform/music_themes.hpp"
@@ -144,6 +145,7 @@ void Launcher::buildSettingsRows() {
     if (!selected_row && settings_state_.reopen) { selected_row = std::move(settings_state_.reopen); reopened = true; }
     settings_state_.reopen.reset();
     settings_rows_page_ = page;
+    settings_state_.station_page = !desktop_mode_ && settings_.home_layout == AppSettings::HomeLayout::psfive;
     settings_rows_.clear();
     // The next row pushed starts a section with this heading (Row::section, Layout::sections).
     std::wstring next_section;
@@ -925,6 +927,10 @@ void Launcher::buildSettingsRows() {
         pads.tiles.push_back(std::move(pair));
         add(std::move(pads));
         section(tr(L"Sterowanie i nakładka"));
+#ifdef _WIN32
+        add({Id::ds4_auto, Control::toggle, L"DS4Windows", L"Автозапуск при подключении DualShock 4 или DualSense", {}, settings_.ds4_auto});
+        add({Id::betterjoy_auto, Control::toggle, L"BetterJoy", L"Автозапуск при подключении Joy-Con или Switch Pro", {}, settings_.betterjoy_auto});
+#endif
         add({Id::pad_cursor, Control::toggle, tr(L"Kursor na padzie (L3 + R3)"),
             tr(L"L3 + R3 włącza kursor w trybie TV (lewa gałka: ruch, R2: klik, L2: wstecz)."),
             {}, settings_.pad_cursor});
@@ -983,6 +989,15 @@ void Launcher::buildSettingsRows() {
         storageMeasure(false); // Manifest sizes + cached non-manifest folders.
         for (auto& row : storageSettingsRows()) add(std::move(row));
         break;
+#ifdef _WIN32
+    case settings_ui::Category::integrations:
+        for (const auto& program : integration_folders::programs) {
+            const auto folder = program.folder(settings_);
+            add({program.id, Control::action, program.name,
+                 folder.empty() ? std::wstring(program.executable) : folder.wstring(), tr(L"Wybierz folder")});
+        }
+        break;
+#endif
     case settings_ui::Category::system: {
         if (transferPage()) {
             transferMeasure(); // The parts' sizes, once.

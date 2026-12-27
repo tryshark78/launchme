@@ -254,7 +254,7 @@ bool Launcher::libraryTypeAhead() const {
            !quick_open_ && !category_menu_open_ && !customEditorOpen() && !gogInstallOpen() && !power_menu_ && !exit_prompt_;
 }
 void Launcher::initializeLibraryPreferences() {
-    const auto file = userConfigDirectory() / L"library-state.ini";
+    const auto file = playerDirectory() / L"library-state.ini";
     atomic_file::removeStaleTemporaries(file.parent_path()); // Left by a crash or a killed process.
     auto saved = loadLibraryState(file);
     if (!saved) {
@@ -608,7 +608,7 @@ void Launcher::saveLibraryPreferences() {
         library_writer_->save(library_state_); library_state_dirty_ = false;
         return;
     }
-    library_state_dirty_ = !saveLibraryState(library_state_, userConfigDirectory() / L"library-state.ini");
+    library_state_dirty_ = !saveLibraryState(library_state_, playerDirectory() / L"library-state.ini");
     if (library_state_dirty_ && !library_state_save_failed_) showNotification(NotificationKind::error, tr(L"Nie udało się zapisać widoku biblioteki"), L"");
     library_state_save_failed_ = library_state_dirty_;
 }
@@ -633,7 +633,8 @@ bool Launcher::startupHold() {
 }
 void Launcher::noteUserInput() {
     if (drm_idle_scan_ && drm_stop_) drm_stop_->store(true); // Idle scans give way to the user.
-    cancelGameFocus();
+    // Mouse movement over the launch cover must not cancel the pending window handoff.
+    if (!launchAnimationActive() || !emulation_intro_topmost_) cancelGameFocus();
     restore_pending_ = false;
     desktop_restore_key_.clear(); // The user moves on: a late scan must not pull the focus back.
     last_input_ = std::chrono::steady_clock::now();

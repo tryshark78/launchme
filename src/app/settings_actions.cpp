@@ -328,6 +328,12 @@ void Launcher::settingsToggle(const Row& row) {
         settings_.crt = !settings_.crt;
         settingsChanged(); audio_.context(); return;
     }
+    else if(row.id==Id::ds4_auto || row.id==Id::betterjoy_auto) {
+        auto& enabled=row.id==Id::ds4_auto ? settings_.ds4_auto : settings_.betterjoy_auto;
+        enabled=!enabled;
+        syncPadHelpers();
+        settingsChanged(); buildSettingsRows(); audio_.context(); return;
+    }
     else if (row.id == Id::pad_cursor) {
         settings_.pad_cursor = !settings_.pad_cursor;
         if (!settings_.pad_cursor) padCursorOff();

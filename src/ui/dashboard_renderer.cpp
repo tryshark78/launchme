@@ -778,7 +778,14 @@ void Renderer::drawDashboardGlyph(int tile, float x, float y, D2D1_COLOR_F ink) 
         }
         break;
     case dashboard::Tile::profile: {
-        // The player: a round badge with their initials (as the profile's own picture stands in).
+        const int index=context_->player_index;
+        if (context_->player_avatars && index>=0 && index<8) {
+            if (auto* photo=dialogImage(player_images_[index],context_->player_avatars[index])) {
+                fillPoster(*photo,D2D1::RectF(x,y,x+30,y+30),15,1,false,nullptr);
+                break;
+            }
+        }
+        // Fall back to the initials until the avatar is decoded.
         const auto& board = context_->dashboard;
         target_->DrawEllipse(D2D1::Ellipse(D2D1::Point2F(x + 15, y + 15), 14, 14), solid_.Get(), stroke);
         const auto initials = board.profile_initials.empty() ? std::wstring(L"?") : board.profile_initials;

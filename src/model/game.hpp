@@ -24,7 +24,7 @@ inline constexpr std::array<GameSource, 10> pc_sources{GameSource::gog, GameSour
 // category/settings are XMB home tiles: a Steam collection (app_id = category index) and the Settings shortcut.
 // glance/companion: the Glance and Towarzyszka tiles of the Metro and XMB homes (src/ui/home_widgets.hpp).
 // tarot/add/screenshots/music: Tarot, "Dodaj grę", "Zrzuty ekranu" and "Muzyka" as home tiles.
-enum class GameKind { steam, all, platform, back, nonsteam, store, catalog, pc_platform, category, settings, glance, companion, tarot, add, screenshots, music };
+enum class GameKind { steam, all, platform, back, nonsteam, store, catalog, pc_platform, category, settings, glance, companion, tarot, add, screenshots, music, shop, explore };
 enum class GameVisibility { public_game, hidden, private_game };
 enum class ActionKind { play, install, open_client };
 
@@ -203,13 +203,13 @@ inline bool steamArtwork(const Game& game) {
 inline bool uiTile(const Game& game) {
     return game.kind == GameKind::all || game.kind == GameKind::back || game.kind == GameKind::category || game.kind == GameKind::settings ||
            game.kind == GameKind::glance || game.kind == GameKind::companion || game.kind == GameKind::tarot || game.kind == GameKind::add ||
-           game.kind == GameKind::screenshots || game.kind == GameKind::music;
+           game.kind == GameKind::screenshots || game.kind == GameKind::music || game.kind == GameKind::shop || game.kind == GameKind::explore;
 }
 // The tiles that open a screen of the launcher (not a game, store or console): Wszystkie, Glance,
 // Tarot, Towarzyszka, Dodaj grę, Zrzuty ekranu and Muzyka; they may lead or close the first row (AppSettings::home_tiles).
 inline bool specialTile(const Game& game) {
     return game.kind == GameKind::all || game.kind == GameKind::glance || game.kind == GameKind::companion ||
-           game.kind == GameKind::tarot || game.kind == GameKind::add || game.kind == GameKind::screenshots || game.kind == GameKind::music;
+           game.kind == GameKind::tarot || game.kind == GameKind::add || game.kind == GameKind::screenshots || game.kind == GameKind::music || game.kind == GameKind::shop || game.kind == GameKind::explore;
 }
 
 inline std::string gameKey(const Game& game) {

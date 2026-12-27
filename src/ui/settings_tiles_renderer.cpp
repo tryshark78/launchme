@@ -251,6 +251,13 @@ void Renderer::drawSettingsIcon(int category, float cx, float cy, D2D1_COLOR_F i
         target_->FillEllipse(D2D1::Ellipse(D2D1::Point2F(cx + 6.5f, cy + 5.0f), 1.4f, 1.4f), solid_.Get());
         line(cx - 7, cy - 3, cx + 3, cy - 3, ink, 1.5f);
         break;
+#ifdef _WIN32
+    case Category::integrations:
+        rounded(-11, -4, 2, 4, 4);
+        rounded(-2, -4, 11, 4, 4);
+        line(cx - 5, cy, cx + 5, cy, ink, 1.7f);
+        break;
+#endif
     case Category::system: // A cog.
         target_->DrawEllipse(D2D1::Ellipse(D2D1::Point2F(cx, cy), 7, 7), solid_.Get(), 1.7f);
         target_->DrawEllipse(D2D1::Ellipse(D2D1::Point2F(cx, cy), 2.6f, 2.6f), solid_.Get(), 1.5f);

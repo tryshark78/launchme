@@ -91,13 +91,17 @@ void Launcher::rebuildMetro(bool preserve_background) {
         Game settings;
         settings.kind = GameKind::settings;
         settings.name = tr(L"Ustawienia");
+        const auto& home = categories_.front().games;
+        const bool shop = !home.empty() && home.front().kind == GameKind::shop;
+        if (shop) add(home.front(), Role::shop, recent.size() > 1 ?
+            metro_layout::half(0, 0, 0, 0) : metro_layout::cell(0, 0, 0));
         if (recent.empty()) {
             // Nothing played yet: Biblioteka takes the large tile.
             add(library, Role::library, metro_layout::cell(0, 1, 0, 2, 2));
             add(settings, Role::settings, metro_layout::cell(0, 0, 2));
         } else {
             add(*recent[0], Role::recent_large, metro_layout::cell(0, 1, 0, 2, 2));
-            if (recent.size() > 1) add(*recent[1], Role::recent, metro_layout::cell(0, 0, 0));
+            if (recent.size() > 1) add(*recent[1], Role::recent, shop ? metro_layout::half(0, 0, 0, 1) : metro_layout::cell(0, 0, 0));
             if (recent.size() > 2) add(*recent[2], Role::recent, metro_layout::cell(0, 0, 1));
             add(library, Role::library, metro_layout::half(0, 0, 2, 0));
             add(settings, Role::settings, metro_layout::half(0, 0, 2, 1));
@@ -396,6 +400,7 @@ void Launcher::metroClick(size_t index, bool double_click) {
     if (moved) { metroFocus(index); audio_.navigate(); }
     const auto game = cards_[index].game;
     // Shortcuts open with one click, games (launch, install) with a double click.
+    if (game.kind == GameKind::shop) { launch(); return; }
     if (metroActivate()) return;
     if (game.kind == GameKind::all) { openLibrary(); return; }
     if (game.kind == GameKind::settings) { openSettings(); return; }

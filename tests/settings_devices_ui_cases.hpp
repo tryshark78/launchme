@@ -35,6 +35,51 @@ int LauncherUiTest::settingsDevices(HWND window) {
         app.settings_state_.selected[app.settings_state_.category] = row; app.ensureSettingVisible();
     };
 
+#ifdef _WIN32
+    if (GetEnvironmentVariableW(L"LAUNCHME_TEST_INTEGRATIONS", nullptr, 0)) {
+        i18n::setLanguage(i18n::Language::ru);
+        app.settings_.home_layout = AppSettings::HomeLayout::psfive;
+        app.settings_.screen_transitions = false;
+        app.emulation_environment_ = [] { emulation_scan::Environment env; env.windows = true; env.registry = false; return env; };
+        app.openSettings();
+        app.settings_state_.selectCategory(static_cast<int>(Category::integrations));
+        app.buildSettingsRows();
+        if (!capture(L"integration-menu.png")) return 3280;
+        const auto root = userConfigDirectory() / L"Программы и игры";
+        std::filesystem::path answer;
+        app.pick_path_ = [&](HWND, bool folder, const std::filesystem::path&) { return folder ? answer : std::filesystem::path{}; };
+        const auto choose = [&](Id id, const wchar_t* name, const wchar_t* exe) {
+            const int index = find(id);
+            if (index < 0) return false;
+            select(index);
+            answer = root / name;
+            std::filesystem::create_directories(answer);
+            std::ofstream(answer / exe) << "fixture";
+            app.settingsActivate();
+            return true;
+        };
+        if (!choose(Id::eden_folder,L"Eden",L"eden.exe") ||
+            !choose(Id::ds4_folder,L"DS4Windows",L"DS4Windows.exe") ||
+            !choose(Id::betterjoy_folder,L"BetterJoy",L"BetterJoyForCemu.exe") ||
+            !choose(Id::engine_folder,L"Wallpaper Engine",L"wallpaper64.exe")) return 3281;
+        if (!capture(L"integration-tv.png")) return 3282;
+        app.desktop_mode_ = true;
+        app.buildSettingsRows();
+        if (!capture(L"integration-desktop.png")) return 3283;
+        select(find(Id::ds4_folder));
+        answer.clear();
+        app.settingsActivate();
+        answer = root / L"BetterJoy";
+        app.settingsActivate();
+        const auto ini = root / L"test.ini";
+        if (!saveAppSettings(app.settings_, ini)) return 3284;
+        auto saved = loadAppSettings(ini);
+        if (saved.ds4_folder != root / L"DS4Windows" || saved.betterjoy_folder != root / L"BetterJoy" ||
+            saved.engine_exe != root / L"Wallpaper Engine" / L"wallpaper64.exe" ||
+            saved.emulator_overrides["eden"].program != root / L"Eden" / L"eden.exe") return 3285;
+        return 0;
+    }
+#endif
     // Dźwięk: the service shows its sound panel; before the first pass the tiles say so.
     app.openSettings();
     app.settings_state_.selectCategory(static_cast<int>(Category::audio)); app.buildSettingsRows();
@@ -125,6 +170,16 @@ int LauncherUiTest::settingsDevices(HWND window) {
     app.settings_state_.selectCategory(static_cast<int>(Category::controllers)); app.buildSettingsRows();
     app.syncSettingsDevices(); refresh();
     if (app.settings_device_panel_ != devices::Panel::controllers) return 3216;
+#ifdef _WIN32
+    if(!app.settings_.ds4_auto || !app.settings_.betterjoy_auto) return 3270;
+    for(int i=1;i<=2;++i){
+        select(i);
+        app.settings_state_.options=true;
+        app.settingsActivate();
+        if(app.settings_.ds4_auto!=(i!=1) || app.settings_.betterjoy_auto!=(i!=2)) return 3271;
+        app.settingsActivate();
+    }
+#endif
     {
         const auto& pads = app.settings_rows_[0];
         if (pads.control != Control::pads || pads.tiles.size() != 4 || pads.tiles[0].title != L"DualSense" || !pads.tiles[0].action.empty() ||

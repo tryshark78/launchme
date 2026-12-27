@@ -1,6 +1,7 @@
 #include "launcher.hpp"
 #include "launcher_internal.hpp"
 #include "../platform/unix_time.hpp"
+#include "../ui/launch_animation.hpp"
 #include "../platform/game_activity.hpp"
 #ifndef _WIN32
 #include "../library/steam_registry.hpp"
@@ -261,6 +262,8 @@ void Launcher::beginGameSession(const Game& game, uint64_t focus_ms, std::shared
     ensurePluginPlaytime(game);
     companionSessionStarted(game, true);
     launchScriptsStarted(game); // Opcje uruchamiania → Skrypty: after the start (its exit awaited).
+    if (launchAnimationActive() && emulation_intro_topmost_ && launch_artwork_key_ == key)
+        focus_ms = static_cast<uint64_t>(launch_animation::longest * 1000) + launch_cover_ms;
     requestGameFocus(game, focus_ms);
 }
 
@@ -304,35 +307,10 @@ void Launcher::applyGameFocus(const GameActivityMessage& message) {
         return;
     }
     if (launchAnimationActive() && emulation_intro_topmost_ && launch_focus_key_ == launch_artwork_key_) {
-#ifdef _WIN32
-        // A small bootstrap splash can precede the game by several seconds. Keep the
-        // artwork behind it until a game-sized window exists. Allow windowed games too.
-        if ((launchFlags(pending_game_) & launch_flag::clients) &&
-            std::chrono::steady_clock::now() - *launch_animation_started_ < std::chrono::seconds(25)) {
-            RECT bounds{};
-            GetClientRect(hwnd_, &bounds);
-            struct Search {
-                const std::vector<GameProcess>& processes;
-                LONG width, height;
-                bool found = false;
-            } target{message.focus_processes, bounds.right / 2, bounds.bottom / 2};
-            EnumWindows([](HWND window, LPARAM data) -> BOOL {
-                auto& search = *reinterpret_cast<Search*>(data);
-                DWORD pid = 0;
-                GetWindowThreadProcessId(window, &pid);
-                if (std::none_of(search.processes.begin(), search.processes.end(),
-                    [pid](const auto& process) { return process.pid == pid; })) return TRUE;
-                RECT r{};
-                if (IsWindowVisible(window) && !GetWindow(window, GW_OWNER) && GetClientRect(window, &r) &&
-                    r.right >= search.width && r.bottom >= search.height && !(GetWindowLongPtrW(window, GWL_EXSTYLE) & WS_EX_TOOLWINDOW)) {
-                    search.found = true;
-                    return FALSE;
-                }
-                return TRUE;
-            }, reinterpret_cast<LPARAM>(&target));
-            if (!target.found) return;
-        }
-#endif
+        // A client or script can start much earlier than the game. Count from the first
+        // process observation and keep polling for a real window after the grace period.
+        if (!launch_reveal_at_) launch_reveal_at_ = message.observed_at + launch_cover_ms;
+        if (message.observed_at < launch_reveal_at_) return;
         if (quick_resume_.focus(message.focus_processes)) {
             leaveEmulationIntroTopmost(true);
             endLaunchAnimation();

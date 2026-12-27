@@ -28,6 +28,9 @@ struct AppSettings {
     // larger (Renderer::setHandheld: a 1280x720 canvas instead of 1600x900).
     bool handheld_mode = false;
     bool handheld_detected = false; // The first start looked at the hardware once (handheld::detect).
+    bool ds4_auto = true, betterjoy_auto = true;
+    std::filesystem::path ds4_folder = LR"(D:\ds4windows-3-3-3\DS4Windows)";
+    std::filesystem::path betterjoy_folder = LR"(D:\Programs\BetterJoy_v7.1)";
     bool pad_cursor = true; // Tryb TV: L3 + R3 turns the pad into a mouse (left stick moves, R2 clicks, L2 goes back).
     bool desktop_platform_badges = false;     // The desktop window's posters: the store's or console's mark top right.
     bool desktop_gray_uninstalled = false;    // ...and games not installed in black and white.

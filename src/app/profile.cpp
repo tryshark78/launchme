@@ -272,6 +272,7 @@ bool Launcher::tickProfile(float dt) {
 
 // Who plays: the Steam account's name, else the one the companion uses, else Windows'.
 std::wstring Launcher::profileName() {
+    if (player_chosen_) return players_[player_];
     if (profile_name_account_ != account_ || profile_name_.empty()) {
         profile_name_account_ = account_;
         profile_name_.clear();
@@ -367,7 +368,7 @@ void Launcher::rebuildProfile() {
     renderer_.resetProfileImages(0);
     profile_slots_.clear();
     p.avatar = false;
-    if (!profile_avatar_.empty()) {
+    if (player_avatars_[player_] || !profile_avatar_.empty()) {
         profile_slots_.push_back({ProfileSlot::Kind::avatar, {}, {}});
         p.avatar = true;
     }
@@ -520,7 +521,7 @@ void Launcher::bindProfileArt() {
     renderer_.resetProfileImages(profile_slots_.size());
     for (size_t i = 0; i < profile_slots_.size(); ++i) {
         const auto& slot = profile_slots_[i];
-        if (slot.kind == ProfileSlot::Kind::avatar) { renderer_.setProfileImage(i, shareImage(profile_avatar_)); continue; }
+        if (slot.kind == ProfileSlot::Kind::avatar) { renderer_.setProfileImage(i, player_avatars_[player_] ? player_avatars_[player_] : shareImage(profile_avatar_)); continue; }
         if (slot.kind == ProfileSlot::Kind::icon) {
             if (const auto found = profile_icons_.find(slot.url); found != profile_icons_.end()) renderer_.setProfileImage(i, shareImage(found->second));
             continue;

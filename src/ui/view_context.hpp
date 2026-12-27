@@ -204,7 +204,41 @@ struct CompanionView {
 
 namespace desktop_ui { struct MetaView; }
 
+struct StationMotion {
+    float age = 0, offset = 0, start = 0, target = 0, slide = 1, exit = -1;
+    bool power = false;
+    static float ease(float t) {
+        const float u = 1 - std::clamp(t,0.f,1.f);
+        return 1 - u*u*u*u;
+    }
+    void move(int slot) {
+        start = offset; target = static_cast<float>(slot); slide = 0;
+    }
+    void reset(int slot) {
+        *this = {};
+        start = offset = target = static_cast<float>(slot);
+    }
+    void advance(float dt) {
+        age += dt;
+        slide = std::min(1.f,slide+dt*2);
+        offset = std::lerp(start,target,ease(slide));
+        if (exit >= 0) exit += dt;
+    }
+};
 struct ViewContext {
+    StationMotion station;
+    float station_time = 0;
+    const std::vector<std::wstring>* players = nullptr;
+    std::wstring player_name, player_text, player_error;
+    int player_focus = 0;
+    bool player_edit = false, ps_style = false, player_motion = false;
+    const ImageBytes* player_avatars = nullptr;
+    ImageBytes player_draft, explore_capture, explore_recent;
+    int player_index = 0, explore_friends = 0, explore_battery = -1;
+    float explore_usage = 0;
+    bool explore_connected = false;
+    size_t explore_games = 0;
+    std::wstring explore_last, explore_space;
     // Desktop mode's library (src/ui/desktop_renderer.cpp) instead of a Tryb TV home; toasts then
     // rise in the bottom-right corner, clear of its top bar.
     const desktop_ui::View* desktop = nullptr;
@@ -331,6 +365,7 @@ struct ViewContext {
     // The TV home's focused game has its own background on the way (or the library is still loading):
     // the wallpaper behind tiles waits instead of showing for the moment it takes (background_renderer.cpp).
     bool home_background_pending = false;
+    bool home_menu_backdrop = false;
     library_view::Options library_options;
     float library_search_progress = 0;                            // The library's search field unfolding.
     std::optional<float> library_choice_glide;
@@ -746,6 +781,7 @@ struct ViewContext {
     // the category changed since the last tick, the row and scroll are drawn at their targets.
     struct SettingsMotion { float pill_top = 0, pill_bottom = 0, rail_focus = 1, row = 0, scroll = 0; bool rows = true; float height = settings_ui::Layout::row_height; };
     std::optional<SettingsMotion> settings_motion;
+    float settings_entry = 1, settings_direction = 1;
     // Settings choice picker: its row (also while it fades out after closing), the source tile, the
     // highlighted choice, how far it is shown (0..1, it rises while fading in) and the highlight's
     // gliding fractional position.
@@ -754,6 +790,7 @@ struct ViewContext {
     std::optional<float> settings_choice_glide;
     std::optional<float> menu_glide, picker_glide; // Context menu / power menu or exit prompt: fractional row.
     struct GlideBox { float left = 0, top = 0, right = 0, bottom = 0; };
+    std::optional<GlideBox> wallpaper_glide;
     std::optional<GlideBox> device_glide; // Devices screen focus frame: Back, a row, the slider or mute button.
     std::optional<GlideBox> drawer_glide; // Drawer focus: a tile, a friend or Back; x relative to the drawer.
     std::optional<GlideBox> library_row_glide, library_action_glide;

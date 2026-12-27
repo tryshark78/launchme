@@ -178,13 +178,13 @@ bool bringForward(void* handle) {
     return SendInput(1, &input, sizeof(input)) == 1 && attempt();
 }
 
-bool focus(const std::vector<GameProcess>& processes) {
+void* mainWindow(const std::vector<GameProcess>& processes) {
     std::vector<GameProcess> live;
     for (const auto& process : processes) {
         Handle handle;
         if (open(process, 0, handle) == Open::ok && WaitForSingleObject(handle.value, 0) == WAIT_TIMEOUT) live.push_back(process);
     }
-    if (live.empty()) return false;
+    if (live.empty()) return nullptr;
     struct Search { const std::vector<GameProcess>* processes; HWND best = nullptr; long long area = 0; } search{&live};
     // Only non-blocking window queries: a window of a still-suspended process must not hang the UI.
     EnumWindows([](HWND window, LPARAM parameter) -> BOOL {
@@ -202,12 +202,17 @@ bool focus(const std::vector<GameProcess>& processes) {
         if (area > search.area || !search.best) { search.area = area; search.best = window; }
         return TRUE;
     }, reinterpret_cast<LPARAM>(&search));
-    if (!search.best) return false;
+    return search.best;
+}
+
+bool focus(const std::vector<GameProcess>& processes) {
+    const auto window = static_cast<HWND>(mainWindow(processes));
+    if (!window) return false;
     DWORD pid = 0;
-    GetWindowThreadProcessId(search.best, &pid);
+    GetWindowThreadProcessId(window, &pid);
     AllowSetForegroundWindow(pid);
-    if (IsIconic(search.best)) ShowWindowAsync(search.best, SW_RESTORE);
-    return bringForward(search.best);
+    if (IsIconic(window)) ShowWindowAsync(window, SW_RESTORE);
+    return bringForward(window);
 }
 #else
 // SIGSTOP stops every thread of a process; it cannot be caught or ignored.
@@ -240,6 +245,7 @@ bool alive(const std::vector<GameProcess>& processes) {
 // Raising another program's window needs the display server (X11, Wayland activation), which
 // is the UI's: false lets the caller bring the game forward its own way.
 bool bringForward(void*) { return false; }
+void* mainWindow(const std::vector<GameProcess>&) { return nullptr; }
 bool focus(const std::vector<GameProcess>&) { return false; }
 #endif
 

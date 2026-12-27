@@ -35,7 +35,7 @@ int LauncherUiTest::gameMusic(HWND window) {
     const int trailers_idx = rowOf(Id::steam_trailers);
     const int music_idx = rowOf(Id::game_music);
     if (trailers_idx < 0 || music_idx != trailers_idx + 1) return 9102;
-    if (app.settings_rows_[static_cast<size_t>(music_idx)].description.find(L"Launchme") == std::wstring::npos) return 9103;
+    if (app.settings_rows_[static_cast<size_t>(music_idx)].description.find(L"GAME STATION") == std::wstring::npos) return 9103;
     if (rowOf(Id::game_music_volume) >= 0) return 9104;
 
     // Enabling game_music suppresses Launchme music while allowing muted videos and trailers to stay enabled.
@@ -93,6 +93,15 @@ int LauncherUiTest::gameMusic(HWND window) {
         app.cards_.push_back({g});
     }
     app.desktop_mode_ = false;
+    app.player_picker_ = true;
+    app.wallpaper_audio_ = true;
+    app.audio_.suppressMusic(true);
+    app.game_music_requested_ = true;
+    app.tickGameMusic();
+    if (app.audio_.musicSuppressed() || app.game_music_requested_ || app.gameMusicCandidate() ||
+        app.videoCandidate()) return 9190;
+    app.wallpaper_audio_ = false;
+    app.player_picker_ = false;
     if (!app.gameMusicCandidate()) return 9124;
     app.game_music_key_ = gameKey(app.cards_[0].game);
     app.game_music_requested_ = true;
@@ -338,6 +347,19 @@ int LauncherUiTest::gameMusic(HWND window) {
             if (audio.music_running_ || audio.music_volume_ != 0.0f || !audio.game_music_running_ || audio.game_music_volume_ <= 0.01f)
                 return 9164;
 
+            // Leaving a playing game preview immediately returns to the menu theme.
+            app.game_music_key_ = gameKey(g);
+            Game next = g;
+            ++next.app_id;
+            app.cards_ = {{next}};
+            app.selected_ = 0;
+            bool repaint = false;
+            app.tickHomePreview(std::chrono::steady_clock::now(), repaint);
+            app.tickGameMusic();
+            if (audio.gameMusicActive() || audio.musicSuppressed() || app.game_music_requested_ ||
+                app.game_music_since_ != app.home_preview_since_) return 9192;
+            for (int i = 0; i < 60; ++i) audio.update(0.02f);
+            if (!audio.music_running_ || audio.game_music_running_) return 9193;
             audio.clearGameMusic(true);
             audio.clearMusic();
         }

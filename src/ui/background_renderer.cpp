@@ -66,7 +66,12 @@ void Renderer::stepHeroFade(const Cover* slot, const ImageBytes& picture) {
     };
     if (hero_leaving_.pixels && !hero_leaving_.bitmap) { hero_leaving_ = {}; hero_mix_ = 1; } // Its bitmap is gone (a new target).
     hero_waiting_ = false;
-    if (picture && samePicture(picture, hero_shown_.pixels)) bind(hero_shown_);
+    if (context_->home_menu_backdrop && hero_shown_.pixels) {
+        // Reverse even an unfinished entrance from its current opacity on the first move.
+        hero_leaving_ = std::move(hero_shown_);
+        hero_shown_ = {};
+        hero_mix_ = 1.0f - hero_mix_;
+    } else if (picture && samePicture(picture, hero_shown_.pixels)) bind(hero_shown_);
     else if (!picture && !hero_shown_.pixels) {}
     else if (hero_mix_ < 1 && picture && samePicture(picture, hero_leaving_.pixels)) {
         // Back to the picture fading out: the same cross-fade runs backwards from where it is.
@@ -125,6 +130,8 @@ void Renderer::drawBackground() {
     // of their own (it gives way as a game's background fades in) and Settings with the menu screens.
     const auto screen = context_->screen;
     const bool home = screen == ScreenMode::shelves || screen == ScreenMode::platform_games;
+    if (home && context_->psfive && !context_->desktop && !context_->players &&
+        (context_->home_menu_backdrop || !hero_shown_.bitmap || hero_mix_ < .999f || hero_shown_.level < .999f)) drawStationSky();
     const bool menu_screen = screen == ScreenMode::settings || screen == ScreenMode::downloads || screen == ScreenMode::devices ||
                              screen == ScreenMode::glance || screen == ScreenMode::companion || screen == ScreenMode::plugin_page ||
                              screen == ScreenMode::screenshots || screen == ScreenMode::music || screen == ScreenMode::search;
@@ -213,6 +220,7 @@ void Renderer::drawBackground() {
         drawWallpapers({cinematic_previous_hero_.Get(), 0.85f * (1 - fade)}, {cinematic_hero_.Get(), 0.85f * fade, focus});
     } else if (cards_ && !cards_->empty()) {
         const Cover* slot = tile_backdrop_.bitmap ? &tile_backdrop_ : selected_ < heroes_.size() ? &heroes_[selected_] : nullptr;
+        if (context_->home_menu_backdrop) slot = nullptr;
         stepHeroFade(slot, slot && slot->loaded() ? slot->pixels : nullptr);
         // Borrowed game art stays a step below a game's own background. A stand-in logo stays faint.
         const bool grid = (context_->screen == ScreenMode::library || context_->screen == ScreenMode::search) &&

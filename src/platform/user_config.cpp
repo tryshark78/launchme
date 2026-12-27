@@ -240,6 +240,8 @@ constexpr FlagSetting flag_settings[] = {
     {"save_backup_after_game", &AppSettings::save_backup_after_game},
     {"desktop_poster_glow", &AppSettings::desktop_poster_glow},
     {"desktop_glass", &AppSettings::desktop_glass},
+    {"ds4_auto", &AppSettings::ds4_auto},
+    {"betterjoy_auto", &AppSettings::betterjoy_auto},
     {"pad_cursor", &AppSettings::pad_cursor},
     {"crt", &AppSettings::crt},
     {"show_uninstalled", &AppSettings::show_uninstalled},
@@ -462,6 +464,11 @@ bool parseExtraSetting(AppSettings& settings, std::string_view key, std::string_
         if (value == "none") settings.wallpaper = AppSettings::WallpaperKind::none;
         if (value == "picture") settings.wallpaper = AppSettings::WallpaperKind::picture;
         if (value == "video") settings.wallpaper = AppSettings::WallpaperKind::video;
+        return true;
+    }
+    if (key == "ds4_folder" || key == "betterjoy_folder") {
+        std::filesystem::path folder = text_encoding::wideLenient(value);
+        if (folder.is_absolute()) (key == "ds4_folder" ? settings.ds4_folder : settings.betterjoy_folder) = folder;
         return true;
     }
     if (key == "engine_exe") { settings.engine_exe = text_encoding::wideLenient(value); return true; }

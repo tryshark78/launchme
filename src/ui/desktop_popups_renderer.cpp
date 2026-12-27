@@ -321,11 +321,6 @@ void Renderer::drawDesktopQuick(const View& view) {
         fieldText(quick.query, std::min(quick.caret, quick.query.size()), blink, text_left, cy - m.line * 0.5f, text_right - text_left, m.line,
                      desktop_title_font_.Get(), palette::text());
     }
-    const auto esc = std::wstring(L"Esc");
-    const float esc_w = textAdvance(esc, desktop_label_font_.Get()) + 14;
-    const Rect cap{field.right - 18 - esc_w, cy - 11, field.right - 18, cy + 11};
-    desktopStroke(cap, 5, gray(1, 0.18f));
-    textLine(esc, cap.left, cy, cap.right - cap.left, desktop_label_font_.Get(), palette::muted(), DWRITE_TEXT_ALIGNMENT_CENTER);
     brush(gray(1, 0.07f));
     target_->FillRectangle(D2D1::RectF(p.left + 1, field.bottom - 1, p.right - 1, field.bottom), solid_.Get());
     // The results.

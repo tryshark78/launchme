@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(launchme VERSION 0.9.20 LANGUAGES C CXX)
+project(launchme VERSION 0.9.21 LANGUAGES C CXX)
 
 if(NOT WIN32)
     # Linux (highly experimental, docs/linux-port.md): the shared core, its tests and the launcher on SDL3 + Skia.
@@ -275,6 +275,7 @@ install(FILES "${presentmon_SOURCE_DIR}/LICENSE.txt" DESTINATION plugin-packages
 install(FILES "${webview2_SOURCE_DIR}/LICENSE.txt" DESTINATION plugin-packages/licenses RENAME webview2.txt COMPONENT Runtime)
 # The line icons compiled in (src/ui/phosphor_icons.cpp): Phosphor Icons, MIT.
 install(FILES res/fonts/phosphor-LICENSE.txt DESTINATION plugin-packages/licenses RENAME phosphor-icons.txt COMPONENT Runtime)
+install(FILES res/PS5-GameLauncher-NOTICE.txt DESTINATION plugin-packages/licenses COMPONENT Runtime)
 
 # Developer tools (not installed).
 launchme_executable(download_art_probe SOURCES tools/download_art_probe.cpp)

@@ -3,6 +3,7 @@
 // their controls on the right (switches, lists, sliders, buttons), the home layout previews, sound
 // sources, controllers and companions as tiles, then the open list and the key or colour dialog.
 #include "renderer.hpp"
+#include "settings_entry.hpp"
 #include "../app/companion_labels_ru.hpp"
 #include "renderer_internal.hpp"
 #include "desktop_theme.hpp"
@@ -204,6 +205,7 @@ void Renderer::drawDesktopSettings() {
     const bool subpage = state.subpage();
     const std::wstring page_title = context_->settings_title.empty() ? std::wstring(tr(settings_ui::categories[category].title)) : context_->settings_title;
     drawDesktopSheetFrame(L, view, std::wstring(tr(L"Ustawienia")), subpage);
+    SettingsEntry pageEntry(target_.Get(),context_->settings_entry,context_->settings_direction);
     const auto p = L.panel();
     if (context_->settings_save_failed) {
         const auto r = L.saveStatus();
@@ -225,9 +227,8 @@ void Renderer::drawDesktopSettings() {
         const float cy = middle(sbtn);
         desktopGlyph(glyph::search, sbtn.left + 17, cy, 13, focused || has_query ? palette::text() : palette::muted());
         const float text_left = sbtn.left + 34.0f;
-        const Rect cap{sbtn.right - 54, cy - 9, sbtn.right - 9, cy + 9};
         const Rect clear = L.searchClear();
-        const float text_right = has_query ? clear.left - 4.0f : (focused ? sbtn.right - 12.0f : cap.left - 8.0f);
+        const float text_right = has_query ? clear.left - 4.0f : sbtn.right - 12.0f;
         const float text_width = std::max(24.0f, text_right - text_left);
         if (focused || has_query) {
             const auto m = typeMetrics(desktop_font_.Get());
@@ -246,9 +247,6 @@ void Renderer::drawDesktopSettings() {
             const float ch = smoothHover(0x7505u, view.hover.kind == Kind::search_clear);
             if (ch > 0.005f) desktopFill(clear, 6, gray(1, 0.10f * ch));
             desktopGlyph(glyph::close, (clear.left + clear.right) * 0.5f, cy, 10, gray(0.68f + 0.30f * ch));
-        } else if (!focused) {
-            desktopStroke(cap, 4, gray(1, 0.14f));
-            textLine(L"Ctrl+F", cap.left, cy, cap.right - cap.left, desktop_label_font_.Get(), palette::muted(), DWRITE_TEXT_ALIGNMENT_CENTER);
         }
     }
     // Categories: the active pill and its left bar glide on a spring across group gaps.
@@ -380,6 +378,15 @@ void Renderer::drawDesktopSettings() {
             } else if (selected && context_->settings_hold > 0) // Enter held: the frame charges up to the lift.
                 desktopStroke(r, 12, uiAccent(context_->settings_hold), 1.0f + 1.5f * context_->settings_hold);
         }
+#ifdef _WIN32
+        if (state.category == static_cast<int>(settings_ui::Category::integrations) && r.right - r.left < 420.f) {
+            const float width = r.right - r.left;
+            textLine(item.title, r.left + 14, middle(r) - 10, width - 58, desktop_strong_font_.Get(), gray(1));
+            textLine(item.description, r.left + 14, middle(r) + 10, width - 28, desktop_font_.Get(), gray(.75f));
+            desktopGlyph(0xE8B7, r.right - 22, middle(r) - 10, 16, gray(.82f + .18f * row_hv));
+            continue;
+        }
+#endif
         if (item.id == settings_ui::Id::settings_search) {
             // Live inline search bar: results stay visible underneath while typing (no modal overlay).
             const bool active = selected && state.editing;
@@ -768,6 +775,7 @@ void Renderer::drawDesktopSettings() {
         const auto& item = rows[static_cast<size_t>(state.row())];
         const auto& list = item.pickList(state.tile);
         const int count = static_cast<int>(list.size()), picked = item.picked(state.tile);
+        if (item.id==settings_ui::Id::engine_library) { drawWallpaperGrid(item,state.choice,-1,1); return; }
         Rect anchor = L.field(state.row(), s);
         if (item.control == Control::sources && !item.tiles.empty())
             anchor = L.tile(state.row(), s, item.control, std::clamp(state.tile, 0, static_cast<int>(item.tiles.size()) - 1),

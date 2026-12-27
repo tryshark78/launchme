@@ -103,24 +103,24 @@ void Launcher::animateMenuFocus(float dt, bool& needs_paint) {
     } else { drawer_glide_.valid = false; friends_scroll_valid_ = false; }
 }
 
-void Launcher::animateFocus(float dt, float target_x, float target_y, float target_w, float target_h, bool& needs_paint) {
-    const auto tuning = settings_.focus_spring ? spring::bounce : spring::glide;
+// Shared by the desktop sheet and TV picker. Follow both axes, never the flattened index.
+void Launcher::animateWallpaperFocus(float dt, bool& needs_paint) {
     const auto view = renderer_.viewport();
-
-    // Quick bar: the circle glides to the focused icon (snapped when the bar opens).
-    if (quick_open_ || quick_progress_ > 0.003f) {
-        const float target = quick_menu::center(view.width, quick_selected_, quick_menu::store_slots, false, settings_.screenshots_bar, quickBarMask(), overlayGlass());
-        if (!quick_circle_valid_) { quick_circle_.snap(target); quick_circle_valid_ = true; }
-        else quick_circle_.step(target, dt, spring::snappy.omega, spring::snappy.zeta);
-        if (!quick_circle_.settled(target)) needs_paint = true;
-    } else quick_circle_valid_ = false;
-
+    const auto tuning = settings_.focus_spring ? spring::bounce : spring::glide;
     // Settings: the rail pill (a category or Back), the focused row and the list scroll.
     if (settingsOpen()) {
         using settings_ui::Layout;
         auto& motion = settings_motion_;
         const auto& state = settings_state_;
         const auto layout = Layout::of(view.width, view.height, state, settings_rows_);
+        const int depth = static_cast<int>(state.pages.size()) + (state.options || state.subpage() ? 1 : 0);
+        if (!motion.valid || motion.depth != depth) {
+            motion.direction = motion.valid && depth < motion.depth ? -1.f : 1.f;
+            motion.depth = depth;
+            motion.age = 0;
+        }
+        motion.age = settings_.screen_transitions ? std::min(.28f,motion.age+dt) : .28f;
+        if (motion.age < .28f) needs_paint = true;
         const auto pill = state.backFocused() ? layout.backButton() : layout.categoryRail(state.category);
         const float rail_focus = state.options || state.pageBackFocused() ? 0.0f : 1.0f;
         const float row = layout.rowOffset(state.row()), scroll = state.offset(), height = layout.rowHeight(state.row());
@@ -143,6 +143,45 @@ void Launcher::animateFocus(float dt, float target_x, float target_y, float targ
         if (!motion.pill_top.settled(pill.top) || !motion.pill_bottom.settled(pill.bottom) || !motion.row.settled(row) ||
             !motion.scroll.settled(scroll) || !motion.height.settled(height) || !motion.rail_focus.settled(rail_focus, 0.004f)) needs_paint = true;
     } else settings_motion_.valid = false;
+
+    auto& frame = wallpaper_glide_;
+    if (!settings_.screen_transitions || !settingsPicking() ||
+        settings_rows_[settings_state_.row()].id != settings_ui::Id::engine_library) {
+        frame.valid = false;
+        return;
+    }
+    settings_ui::Layout grid{view.width, view.height};
+    grid.wallpaper_list = true;
+    const int count = static_cast<int>(settings_rows_[settings_state_.row()].choices.size());
+    const int current = settings_state_.choice;
+    if (current < 0 || current >= count) { frame.valid = false; return; }
+    const int first = grid.firstChoice(count, current);
+    const int hover = settings_preview_.option;
+    const int target = !desktop_mode_ && hover >= first && hover < std::min(count, first + grid.visibleChoices())
+        ? hover : current;
+    const auto r = grid.choice(target, count, current);
+    if (!frame.valid || frame.key != first) {
+        frame.valid = true;
+        frame.key = first;
+        frame.box.snap(r.left, r.top, r.right, r.bottom);
+    } else {
+        frame.box.step(r.left, r.top, r.right, r.bottom, dt, spring::glide);
+        if (!frame.box.settled(r.left, r.top, r.right, r.bottom)) needs_paint = true;
+        else frame.box.snap(r.left, r.top, r.right, r.bottom);
+    }
+}
+
+void Launcher::animateFocus(float dt, float target_x, float target_y, float target_w, float target_h, bool& needs_paint) {
+    const auto tuning = settings_.focus_spring ? spring::bounce : spring::glide;
+    const auto view = renderer_.viewport();
+
+    // Quick bar: the circle glides to the focused icon (snapped when the bar opens).
+    if (quick_open_ || quick_progress_ > 0.003f) {
+        const float target = quick_menu::center(view.width, quick_selected_, quick_menu::store_slots, false, settings_.screenshots_bar, quickBarMask(), overlayGlass());
+        if (!quick_circle_valid_) { quick_circle_.snap(target); quick_circle_valid_ = true; }
+        else quick_circle_.step(target, dt, spring::snappy.omega, spring::snappy.zeta);
+        if (!quick_circle_.settled(target)) needs_paint = true;
+    } else quick_circle_valid_ = false;
 
     // PSfive overflow: glide both the selection and the clipped list, like Settings/friends.
     // Opening snaps to the current category; closing keeps the last motion while it folds up.
@@ -297,7 +336,7 @@ void Launcher::animateFocus(float dt, float target_x, float target_y, float targ
         const auto r = libraryButton(library_controls_.action);
         glideBox(library_action_glide_, true, libraryOverview() ? 1 : 0, r.left, r.top, r.right, r.bottom);
     } else library_action_glide_.valid = false;
-    if (psfiveActions()) {
+    if (psfiveActions() && !exploring()) {
         const auto r = psfive_layout::action(psfive_action_, view.height, psfiveScale());
         glideBox(psfive_action_glide_, true, 0, r.left, r.top, r.right, r.bottom);
     } else psfive_action_glide_.valid = false;
@@ -504,6 +543,12 @@ void Launcher::focusContext(ViewContext& context) const {
     // The pill never waits for a tick: a frame at the target would jump. The row and scroll of a
     // just-changed category are drawn at their targets until the next tick snaps them there.
     const auto& motion = settings_motion_;
+    if (settingsOpen() && settings_.screen_transitions) {
+        const int depth = static_cast<int>(settings_state_.pages.size()) +
+            (settings_state_.options || settings_state_.subpage() ? 1 : 0);
+        context.settings_entry = motion.valid && motion.depth == depth ? motion.age / .28f : 0.f;
+        context.settings_direction = motion.direction;
+    }
     if (settingsOpen() && motion.valid)
         context.settings_motion = ViewContext::SettingsMotion{motion.pill_top.value, motion.pill_bottom.value,
             std::clamp(motion.rail_focus.value, 0.0f, 1.0f), motion.row.value, motion.scroll.value,

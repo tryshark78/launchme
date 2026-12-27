@@ -117,6 +117,7 @@ void Renderer::drawGlanceShortcut() {
         const float cy = (rect.top+rect.bottom)*0.5f, key_x = rect.right-4-15;
         drawGlanceGlyph(rect.left+22,cy,18,gray(0.95f,alpha));
         textLine(L"Glance",rect.left+40,cy,key_x-15-8-(rect.left+40),settings_body_font_.Get(),gray(0.98f,alpha));
+        if (context_->glance_key==L"G") return;
         brush(gray(0.98f,alpha)); target_->FillEllipse(D2D1::Ellipse(D2D1::Point2F(key_x,cy),15,15),solid_.Get());
         textLine(context_->glance_key,key_x-15,cy,30,toast_sub_font_.Get(),gray(0.08f,alpha),DWRITE_TEXT_ALIGNMENT_CENTER);
         return;
@@ -142,6 +143,7 @@ void Renderer::drawGlanceShortcut() {
     const float cx = r.right-47, cy = (r.top+r.bottom)*0.5f;
     textGroup(L"Glance",tr(L"Aktualności Twoich gier i świata gamingu"),r.left+24,cy,r.right-r.left-118,
         category_font_.Get(),gray(0.98f,alpha),settings_body_font_.Get(),gray(0.85f,alpha),2,false,6);
+    if (context_->glance_key==L"G") return;
     brush(gray(0.98f,alpha)); target_->FillEllipse(D2D1::Ellipse(D2D1::Point2F(cx,cy),23,23),solid_.Get());
     textLine(context_->glance_key,cx-23,cy,46,friend_section_font_.Get(),gray(0.08f,alpha),DWRITE_TEXT_ALIGNMENT_CENTER);
 }

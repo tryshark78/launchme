@@ -154,6 +154,11 @@ void Launcher::settingsMove(int amount) {
 #endif
     if (settings_state_.editing && !settings_rows_.empty() && settings_rows_[settings_state_.row()].picker()) {
         const auto count = static_cast<int>(settings_rows_[settings_state_.row()].pickList(settings_state_.tile).size());
+        if(settings_rows_[settings_state_.row()].id==Id::engine_library) {
+            const auto view=renderer_.viewport();
+            amount*=Layout::of(view.width,view.height,settings_state_,settings_rows_).columns();
+            settings_preview_.focus(-1,GetTickCount64());
+        }
         const int before = settings_state_.choice;
         settings_state_.choice = std::clamp(settings_state_.choice + amount, 0, count - 1);
         if (before == settings_state_.choice) { navigationBoundary(); return; }
@@ -209,7 +214,7 @@ void Launcher::settingsChanged(bool shelves) {
 
 void Launcher::saveSettings() {
     if (!settings_dirty_) return;
-    settings_save_failed_ = !saveAppSettings(settings_);
+    settings_save_failed_ = !saveAppSettings(settings_) || !savePlayerLook();
     if (!settings_save_failed_) { settings_dirty_ = false; settings_.load_failed = false; } // The unreadable file was kept once.
     else showNotification(NotificationKind::error, tr(L"Nie udało się zapisać ustawień"),
                           tr(L"Zmiany są aktywne. Ponów zapis w Ustawieniach."));
@@ -374,6 +379,11 @@ void Launcher::settingsAdjust(int amount) {
             }
             InvalidateRect(hwnd_, nullptr, FALSE);
             return;
+        }
+        if(row.id==Id::engine_library){
+            settings_preview_.focus(-1,GetTickCount64());
+            settings_state_.choice=std::clamp(settings_state_.choice+amount,0,int(row.choices.size())-1);
+            audio_.navigate(); InvalidateRect(hwnd_,nullptr,FALSE); return;
         }
         if (row.picker()) { settingsMove(amount); return; }
         const int steps = sizeSteps(row.id);
@@ -834,12 +844,25 @@ void Launcher::settingsClick(float x, float y) {
         return;
     }
     if (settings_state_.subpage() && layout.pageBack().contains(x, y)) { back(); return; }
+    if (layout.station_page && layout.backButton().contains(x,y)) { back(); return; }
     if (layout.backButton().contains(x, y)) {
         settings_state_.options = settings_state_.editing = false;
         back();
         return;
     }
     if (settings_save_failed_ && layout.saveStatus().contains(x, y)) { saveSettings(); return; }
+    if (!desktop_mode_ && settings_.home_layout == AppSettings::HomeLayout::psfive && !settings_state_.options &&
+        !settings_state_.subpage() && !settings_state_.pageBackFocused()) {
+        const int chosen = layout.stationHit(x,y);
+        if (chosen >= 0) {
+            settings_state_.selectCategory(chosen);
+            buildSettingsRows();
+            settings_state_.enter(static_cast<int>(settings_rows_.size()));
+            settingsPreviewFocus();
+            audio_.navigate();
+        }
+        return;
+    }
     const int category = layout.hitRail(x, y);
     if (category >= 0) {
         settings_state_.selectCategory(category);
@@ -957,7 +980,8 @@ void Launcher::settingsWheel(float mouse_x, int amount) {
     const auto view = renderer_.viewport();
     if (!settings_state_.editing) {
         settings_state_.page_back_focused = false;
-        settings_state_.options = mouse_x / view.scale > Layout{view.width, view.height}.railRight() && !settings_rows_.empty();
+        if (!settings_state_.station_page)
+            settings_state_.options = mouse_x / view.scale > Layout{view.width, view.height}.railRight() && !settings_rows_.empty();
     }
     settingsMove(amount);
 }

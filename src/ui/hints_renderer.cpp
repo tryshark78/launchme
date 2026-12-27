@@ -101,6 +101,7 @@ float Renderer::hintGlyphWidth(const InputHint& hint) {
 
 // A bare row of hints (no pill) ending at `right`, e.g. over the screensaver.
 void Renderer::drawHintRow(const std::vector<InputHint>& hints, float right, float cy, float alpha) {
+    if (context_->hint_device==HintDevice::keyboard) return;
     if (hints.empty() || alpha < 0.01f) return;
     const auto label_font = settings_body_font_.Get();
     float total = 0;

@@ -4,6 +4,7 @@
 #include "renderer.hpp"
 #include "renderer_internal.hpp"
 #include "carousel.hpp"
+#include "station_cards.hpp"
 #include "category_rail.hpp"
 #include "../store/launchers.hpp"
 
@@ -15,6 +16,87 @@
 
 using Microsoft::WRL::ComPtr;
 using namespace render_detail;
+
+// Explore from Aris' icons.js (AGPL-3.0-only). Keep the 24-unit viewBox,
+// even-odd window and round-ended 1.7-unit strokes of the original SVG.
+static ComPtr<ID2D1Geometry> stationExplore(ID2D1Factory* factory, bool head) {
+    using namespace D2D1;
+    ComPtr<ID2D1PathGeometry> path;
+    ComPtr<ID2D1GeometrySink> pen;
+    if (FAILED(factory->CreatePathGeometry(&path)) || FAILED(path->Open(&pen))) return {};
+    if (head) {
+        pen->BeginFigure(Point2F(17.9f,5.9f),D2D1_FIGURE_BEGIN_FILLED);
+        pen->AddLine(Point2F(7,10.6f)); pen->AddLine(Point2F(10.9f,12.7f)); pen->AddLine(Point2F(13.2f,16.9f));
+        pen->EndFigure(D2D1_FIGURE_END_CLOSED);
+        pen->BeginFigure(Point2F(13.2f,9.45f),D2D1_FIGURE_BEGIN_FILLED);
+        for (float end : {15.5f,13.2f}) pen->AddArc(ArcSegment(Point2F(end,9.45f),SizeF(1.15f,1.15f),0,
+            D2D1_SWEEP_DIRECTION_COUNTER_CLOCKWISE,D2D1_ARC_SIZE_SMALL));
+        pen->EndFigure(D2D1_FIGURE_END_CLOSED);
+    } else {
+        pen->BeginFigure(Point2F(3.39f,14.63f),D2D1_FIGURE_BEGIN_HOLLOW);
+        pen->AddArc(ArcSegment(Point2F(9.37f,20.61f),SizeF(9,9),0,D2D1_SWEEP_DIRECTION_CLOCKWISE,D2D1_ARC_SIZE_LARGE));
+        pen->EndFigure(D2D1_FIGURE_END_OPEN);
+        pen->BeginFigure(Point2F(4.2f,17.6f),D2D1_FIGURE_BEGIN_HOLLOW);
+        pen->AddLine(Point2F(8.6f,13.3f)); pen->EndFigure(D2D1_FIGURE_END_OPEN);
+        pen->BeginFigure(Point2F(6.6f,20),D2D1_FIGURE_BEGIN_HOLLOW);
+        pen->AddLine(Point2F(9.7f,16.9f)); pen->EndFigure(D2D1_FIGURE_END_OPEN);
+    }
+    if (FAILED(pen->Close())) return {};
+    return path;
+}
+
+// psLibrary geometry adapted from renderer/js/icons.js (Aris, 2026,
+// https://github.com/arisqz/PS5-GameLauncher, AGPL-3.0-only).
+// Apply the SVG knockout to the six squares once, so the gap around the
+// controller shows the actual translucent tile even over moving artwork.
+static ComPtr<ID2D1Geometry> stationLibrary(ID2D1Factory* factory) {
+    using namespace D2D1;
+    ComPtr<ID2D1PathGeometry> pad,mask,cut,result;
+    ComPtr<ID2D1GeometrySink> pen;
+    auto begin=[&](ComPtr<ID2D1PathGeometry>& path) {
+        pen.Reset();
+        return SUCCEEDED(factory->CreatePathGeometry(path.GetAddressOf())) && SUCCEEDED(path->Open(pen.GetAddressOf()));
+    };
+    if (!begin(pad)) return {};
+    pen->BeginFigure(Point2F(105.3f,145),D2D1_FIGURE_BEGIN_FILLED);
+    auto curve=[&](float a,float b,float c,float d,float x,float y) {
+        pen->AddBezier(BezierSegment(Point2F(a,b),Point2F(c,d),Point2F(x,y)));
+    };
+    curve(106.5f,141.5f,110,139.5f,115.3f,139.5f);
+    curve(120.6f,139.5f,124,141.5f,125.6f,144.5f);
+    pen->AddLine(Point2F(140.8f,144.5f));
+    curve(142.5f,141.5f,146,139.5f,151,139.5f);
+    curve(156,139.5f,159.5f,141.5f,161,145);
+    curve(163.5f,152,166,163,167.3f,172);
+    curve(168,177,168,180,166.5f,182);
+    curve(164.5f,184.5f,159,184.5f,156.5f,182.5f);
+    pen->AddLine(Point2F(146.4f,170.3f));
+    curve(145.6f,169.2f,144.6f,168.6f,143.2f,168.6f);
+    pen->AddLine(Point2F(123.2f,168.6f));
+    curve(121.8f,168.6f,120.8f,169.2f,120,170.3f);
+    pen->AddLine(Point2F(109.8f,182.5f));
+    curve(107.3f,184.5f,101.8f,184.5f,99.8f,182);
+    curve(98.3f,180,98.3f,177,99,172);
+    curve(100.3f,163,102.8f,152,105.3f,145);
+    pen->EndFigure(D2D1_FIGURE_END_CLOSED);
+    if (FAILED(pen->Close()) || !begin(mask) || FAILED(pad->Widen(16.4f,nullptr,nullptr,.04f,pen.Get())) ||
+        FAILED(pen->Close())) return {};
+    ComPtr<ID2D1RoundedRectangleGeometry> cells[6];
+    ID2D1Geometry* parts[6]{};
+    int i=0;
+    for(float x:{64.85f,95.95f,127.f}) for(float y:{87.6f,118.6f}) {
+        if (FAILED(factory->CreateRoundedRectangleGeometry(RoundedRect(RectF(x,y,x+22.5f,y+22.8f),1.6f,1.6f),
+                                                           cells[i].GetAddressOf()))) return {};
+        parts[i]=cells[i].Get(); ++i;
+    }
+    ComPtr<ID2D1GeometryGroup> grid;
+    if (FAILED(factory->CreateGeometryGroup(D2D1_FILL_MODE_WINDING,parts,6,grid.GetAddressOf())) || !begin(cut) ||
+        FAILED(grid->CombineWithGeometry(mask.Get(),D2D1_COMBINE_MODE_EXCLUDE,nullptr,.04f,pen.Get())) ||
+        FAILED(pen->Close()) || !begin(result) ||
+        FAILED(cut->CombineWithGeometry(pad.Get(),D2D1_COMBINE_MODE_UNION,nullptr,.04f,pen.Get())) ||
+        FAILED(pen->Close())) return {};
+    return result;
+}
 
 D2D1_COLOR_F Renderer::platformTileFill(const Game& game, float alpha) const {
     if (game.kind == GameKind::platform && console_colors_ && !studioPlatform(game.platform)) return platformColor(game.platform, alpha);
@@ -74,7 +156,14 @@ void Renderer::drawCard(const GameCard& card, size_t index) {
         (!context_->library_controls || context_->library_controls->focus < 0);
     const bool platform_tile = logoTile(card.game);
     const float focus_zoom = selected ? 1.0f + 0.13f * smoothFade(context_->launch_progress) : 1.0f;
-    const float size = card.size * focus_zoom;
+    const bool explore=context_->psfive && card.game.kind==GameKind::explore;
+    float hover=0;
+    if (explore) {
+        const auto cursor=station_cards::pointer(hwnd_,viewport_.scale);
+        const bool over=card.contains(cursor.x,cursor.y) && context_->quick_progress<.01f;
+        hover=context_->player_motion?smoothHover(0x50530100u,over):float(over);
+    }
+    const float size = card.size * focus_zoom*(1.f+.035f*hover);
     const float x = card.x - (size - card.size) * 0.5f;
     const float y = card.y - (size - card.size) * 0.5f;
     const auto base = canvasBase();
@@ -139,14 +228,36 @@ void Renderer::drawCard(const GameCard& card, size_t index) {
         {0.13f, 0.21f, 0.24f}, {0.20f, 0.20f, 0.30f},
         {0.28f, 0.20f, 0.17f}, {0.15f, 0.24f, 0.20f}
     };
-    brush(platform_tile ? platformTileFill(card.game, transparency) : isGame(card.game) ?
+    const bool library_icon=context_->psfive && card.game.kind==GameKind::all;
+    brush(library_icon || card.game.kind==GameKind::explore ? D2D1::ColorF(0x08090c,.62f*transparency) :
+          platform_tile ? platformTileFill(card.game, transparency) : isGame(card.game) ?
           color(background[palette][0], background[palette][1], background[palette][2], transparency) :
           color(0.007f, 0.010f, 0.013f, 0.90f * transparency));
-    fillSquircle(solid_.Get());
+    if (explore) {
+        const auto panel=D2D1::RoundedRect(D2D1::RectF(0,0,1,1),station_cards::corner,station_cards::corner);
+        target_->FillRoundedRectangle(panel,solid_.Get());
+        if (hover>.001f) {
+            brush(palette::gray(1,.08f*hover*transparency));
+            target_->FillRoundedRectangle(panel,solid_.Get());
+        }
+    } else fillSquircle(solid_.Get());
     auto& cover = covers_[index];
     const auto session = sessionOf(card.game);
     const float status_fade = card.game.installation.active() ? 1.0f : statusFade(card.game);
-    if (card.game.kind == GameKind::pc_platform && card.game.source == GameSource::gacha && !cover.bitmap) {
+    if (library_icon) {
+        auto& glyph=brand_icons_["station:library"];
+        if (!glyph) glyph=stationLibrary(factory_.Get());
+        if (glyph) {
+            D2D1_MATRIX_3X2_F saved;
+            target_->GetTransform(&saved);
+            using M=D2D1::Matrix3x2F;
+            target_->SetTransform(M::Scale(.2143f,.2143f)*M::Translation(-12.897f,-17.048f)*
+                M::Scale(.545f/24,.545f/24)*M::Translation(.2275f,.2275f)*saved);
+            brush(D2D1::ColorF(0xdedddc,transparency));
+            target_->FillGeometry(glyph.Get(),solid_.Get());
+            target_->SetTransform(saved);
+        }
+    } else if (card.game.kind == GameKind::pc_platform && card.game.source == GameSource::gacha && !cover.bitmap) {
         desktopBrand("gacha", 0.5f, 0.5f, 0.52f, color(1.0f, 1.0f, 1.0f, transparency));
     } else if (cover.brush && cover.bitmap) {
         const float cover_opacity = card.cover_opacity * reveal(cover);
@@ -208,10 +319,28 @@ void Renderer::drawCard(const GameCard& card, size_t index) {
     } else {
         // A missing cover is still a usable game, not a permanent loading skeleton.
         // "Wszystkie gry" shows its 2x2 glyph in every layout (a lone dot read as a loading tile).
-        if (card.game.kind == GameKind::category || card.game.kind == GameKind::settings ||
+        if (card.game.kind == GameKind::explore) {
+            using namespace D2D1;
+            D2D1_MATRIX_3X2_F saved;
+            target_->GetTransform(&saved);
+            target_->SetTransform(Matrix3x2F::Scale(.545f/24,.545f/24)*Matrix3x2F::Translation(.2275f,.2275f)*saved);
+            brush(ColorF((222+33*hover)/255,(221+34*hover)/255,(220+35*hover)/255,transparency));
+            auto& head=brand_icons_["station:head"];
+            if (!head) head=stationExplore(factory_.Get(),true);
+            if (head) target_->FillGeometry(head.Get(),solid_.Get());
+            auto& ring=brand_icons_["station:ring"];
+            if (!ring) ring=stationExplore(factory_.Get(),false);
+            if (ring) {
+                target_->DrawGeometry(ring.Get(),solid_.Get(),1.7f);
+                for (auto pt : {Point2F(3.39f,14.63f),Point2F(9.37f,20.61f),Point2F(4.2f,17.6f),
+                               Point2F(8.6f,13.3f),Point2F(6.6f,20),Point2F(9.7f,16.9f)})
+                    target_->FillEllipse(Ellipse(pt,.85f,.85f),solid_.Get());
+            }
+            target_->SetTransform(saved);
+        } else if (card.game.kind == GameKind::category || card.game.kind == GameKind::settings ||
             card.game.kind == GameKind::glance || card.game.kind == GameKind::companion || card.game.kind == GameKind::all ||
             card.game.kind == GameKind::tarot || card.game.kind == GameKind::add || card.game.kind == GameKind::screenshots ||
-            card.game.kind == GameKind::music) {
+            card.game.kind == GameKind::music || card.game.kind == GameKind::shop) {
             drawXmbTileIcon(card, index, x, y, size, transparency);
             target_->SetTransform(D2D1::Matrix3x2F::Scale(size, size) * D2D1::Matrix3x2F::Translation(x, y) * base);
         } else if (card.game.kind == GameKind::back) {
@@ -278,7 +407,20 @@ void Renderer::drawCard(const GameCard& card, size_t index) {
         strokeSquircle(solid_.Get(), 1.0f / size);
     }
     target_->SetTransform(base);
-    if (selected && context_->focus_ring && emphasis > 0.004f) drawFocusRing(tint, emphasis * transparency, focus_zoom, true);
+    if (explore) {
+        const float strength=transparency*std::max(emphasis,.65f*hover);
+        const float out=6.5f*context_->psfive_scale/1.2f;
+        const float corner=size*station_cards::corner+out;
+        const auto frame=D2D1::RoundedRect(D2D1::RectF(x-out,y-out,x+size+out,y+size+out),corner,corner);
+        if (strength>.001f) {
+            for (int band=1;band<=5;++band) {
+                brush(D2D1::ColorF(0xe3e5ff,(.04f+.045f*hover)*strength/band));
+                target_->DrawRoundedRectangle(frame,solid_.Get(),5.f*band);
+            }
+            brush(palette::gray(1,strength));
+            target_->DrawRoundedRectangle(frame,solid_.Get(),2.5f*context_->psfive_scale);
+        }
+    } else if (selected && context_->focus_ring && emphasis > 0.004f) drawFocusRing(tint, emphasis * transparency, focus_zoom, true);
     else if (selected && context_->psfive && emphasis > 0.004f) drawPsfiveFrame(x, y, size, tint, emphasis * transparency);
     if (card.game.installation.active()) {
         const auto& install = card.game.installation;

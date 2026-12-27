@@ -139,4 +139,5 @@ Copyright © 2026 uxandai. [GNU GPL v3 or later](LICENSE) (releases up to 0.3.2:
 [Monochrome Gaming Logos](https://github.com/HVR88/Monochrome-Gaming-Logos), case fronts from Twicethedad's
 [Game Cases](https://github.com/Twicethedad/Game-Cases) (MIT). GAME STATION is not affiliated with any store or console
 vendor and does not bundle ROMs, BIOS files, emulators, or copyrighted console startup videos (bring your own).
-Trademarks belong to their owners.
+Trademarks belong to their owners. Parts of the PSfive rendering are adapted from
+[PS5-GameLauncher](https://github.com/arisqz/PS5-GameLauncher) by Aris (AGPL-3.0-only); see `res/PS5-GameLauncher-NOTICE.txt`.

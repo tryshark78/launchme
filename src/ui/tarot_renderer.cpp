@@ -668,6 +668,7 @@ void Renderer::drawTarot() {
     const auto device = context_->hint_device;
     const bool pad = device != HintDevice::keyboard;
     const auto hint = [&](const wchar_t* keys, const wchar_t* buttons) {
+        if (!pad) return;
         std::wstring text = tr(pad ? buttons : keys);
         const wchar_t* names[] = {device == HintDevice::playstation ? L"✕" : device == HintDevice::nintendo ? L"B" : L"A",
                                   device == HintDevice::playstation ? L"○" : device == HintDevice::nintendo ? L"A" : L"B",

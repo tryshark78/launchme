@@ -409,7 +409,34 @@ int LauncherUiTest::launchAnimation(HWND window) {
         pad.buttons = 0; app.controller(pad);
         foreground = window;
     };
+    // Preview a real handoff with synthetic process observations. No wall-clock wait.
+    app.emulation_intro_topmost_hook_ = [](bool) {};
+    app.startLaunchAnimation(old_game);
+    app.requestGameFocus(old_game, 120000);
+    int handoffs = 0;
+    app.quick_resume_.focus = [&](const auto&) { ++handoffs; return true; };
+    GameActivityMessage observed;
+    observed.focus_processes = {home.process};
+    observed.focus_request = app.launch_focus_id_;
+    observed.observed_at = GetTickCount64();
+    app.applyGameFocus(observed);
+    app.noteUserInput();
+    observed.observed_at += 29999;
+    app.applyGameFocus(observed);
+    if (!app.launchAnimationActive() || handoffs) return 5160;
+    ++observed.observed_at;
+    app.applyGameFocus(observed);
+    if (app.launchAnimationActive() || !handoffs || !app.launch_focus_key_.empty()) return 5161;
+
+    // Guide takes priority over the overlay during the 30-second cover.
+    app.settings_.guide_overlay = true;
+    app.startLaunchAnimation(old_game);
+    app.requestGameFocus(old_game, 120000);
+    observed.focus_request = app.launch_focus_id_;
+    app.applyGameFocus(observed);
     pressHome();
+    if (!app.launch_focus_key_.empty() || app.gameOverlayOpen()) return 5162;
+    app.settings_.guide_overlay = false;
     if (!app.home_game_ || !app.launch_animation_ending_) return 5150;
     app.tickLaunchAnimation(*app.launch_animation_ending_ + fade);
     app.launchGame(old_game);

@@ -1012,6 +1012,9 @@ private:
     // A game category other than Recent shown in the row: its first row_games games, then a
     // "Wszystkie" tile opening the category's library.
     bool psfiveAllTile() const;
+    void syncPadHelpers();
+    bool exploring() const { return selected_<cards_.size() && cards_[selected_].game.kind==GameKind::explore; }
+    void exploreMove(int x,int y);
     bool psfiveButtons() const; // The focused tile is a game with buttons.
     // The buttons have the focus (not while the details under them are shown: the sheet has it).
     bool psfiveActions() const { return psfive_action_ >= 0 && psfive_details_ < 0 && psfiveActive() && psfiveButtons(); }

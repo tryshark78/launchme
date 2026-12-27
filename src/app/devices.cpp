@@ -3,6 +3,7 @@
 #include <cmath>
 #ifdef _WIN32
 #include <winrt/base.h>
+#include <tlhelp32.h>
 #endif
 
 // Census is independent of the active input pad and the Controllers panel: idle
@@ -103,6 +104,7 @@ void Launcher::onControllers(std::unique_ptr<ControllersMessage> message) {
         requestControllerPicture(pad.picture);
     }
     connected_pads_ = std::move(message->controllers);
+    syncPadHelpers();
     onControllerCount(connected_pads_.size());
 }
 
@@ -357,4 +359,49 @@ void Launcher::deviceClick(float x, float y) {
         }
     } else deviceAccept();
     InvalidateRect(hwnd_, nullptr, FALSE);
+}
+
+void Launcher::syncPadHelpers() {
+#if defined(_WIN32) && !defined(LAUNCHME_UI_TEST)
+    using P=devices::Picture;
+    bool sony=false,nintendo=false;
+    for(const auto& pad:connected_pads_) if(pad.connected) {
+        const auto p=pad.picture;
+        sony |= p==P::dualshock4 || p==P::dualsense || p==P::dualsense_edge;
+        nintendo |= p==P::switch_pro || p==P::joycon_left || p==P::joycon_right || p==P::joycon_pair;
+    }
+    // Start once per attachment. A virtual Xbox device or battery refresh must not relaunch a helper.
+    static std::filesystem::path ds4, joy;
+    auto start=[](bool wanted,std::filesystem::path& attached,const std::filesystem::path& exe){
+        if (!wanted) { attached.clear(); return; }
+        if (attached == exe || !exe.is_absolute()) return;
+        attached = exe;
+        std::error_code ec;
+        if(!std::filesystem::is_regular_file(exe,ec)) return;
+        DWORD session=0;
+        if(!ProcessIdToSessionId(GetCurrentProcessId(),&session)) return;
+        HANDLE snapshot=CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS,0);
+        if(snapshot==INVALID_HANDLE_VALUE) return;
+        PROCESSENTRY32W entry{sizeof(entry)};
+        bool running=false;
+        if(Process32FirstW(snapshot,&entry)) do {
+            DWORD other=0;
+            if(!_wcsicmp(entry.szExeFile,exe.filename().c_str()) &&
+               ProcessIdToSessionId(entry.th32ProcessID,&other) && other==session) { running=true; break; }
+        } while(Process32NextW(snapshot,&entry));
+        CloseHandle(snapshot);
+        if(running) return;
+        STARTUPINFOW startup{sizeof(startup)};
+        startup.dwFlags=STARTF_USESHOWWINDOW;
+        startup.wShowWindow=SW_SHOWMINNOACTIVE;
+        PROCESS_INFORMATION process{};
+        auto command=L"\""+exe.wstring()+L"\"";
+        if(CreateProcessW(exe.c_str(),command.data(),nullptr,nullptr,FALSE,0,nullptr,exe.parent_path().c_str(),&startup,&process)){
+            CloseHandle(process.hThread);
+            CloseHandle(process.hProcess);
+        }
+    };
+    start(sony && settings_.ds4_auto, ds4, settings_.ds4_folder / L"DS4Windows.exe");
+    start(nintendo && settings_.betterjoy_auto, joy, settings_.betterjoy_folder / L"BetterJoyForCemu.exe");
+#endif
 }

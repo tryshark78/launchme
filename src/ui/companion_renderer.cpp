@@ -369,9 +369,11 @@ void Renderer::drawCompanionTile() {
     const float plate_w = std::min(r.right - r.left - 28, 64 + textAdvance(view.name + L"  " + view.persona, settings_body_font_.Get()));
     const auto plate = D2D1::RectF(r.left + 14, plate_top, r.left + 14 + plate_w, plate_top + plate_h);
     brush(D2D1::ColorF(0.02f, 0.022f, 0.03f, 0.72f * alpha)); target_->FillRoundedRectangle(pill(plate), solid_.Get());
-    const float cx = plate.left + plate_h * 0.5f, cy = (plate.top + plate.bottom) * 0.5f;
-    brush(gray(0.98f, alpha)); target_->FillEllipse(D2D1::Ellipse(D2D1::Point2F(cx, cy), 15, 15), solid_.Get());
-    textLine(view.key, cx - 15, cy, 30, toast_sub_font_.Get(), gray(0.08f, alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
+    const float cx = plate.left + (view.key==L"C"?-10:plate_h*.5f), cy = (plate.top + plate.bottom) * 0.5f;
+    if (view.key!=L"C") {
+        brush(gray(0.98f, alpha)); target_->FillEllipse(D2D1::Ellipse(D2D1::Point2F(cx, cy), 15, 15), solid_.Get());
+        textLine(view.key, cx - 15, cy, 30, toast_sub_font_.Get(), gray(0.08f, alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
+    }
     textLine(view.name, cx + 24, cy, plate.right - cx - 30, settings_body_font_.Get(), gray(0.98f, alpha));
     const float name_w = textAdvance(view.name + L"  ", settings_body_font_.Get());
     textLine(view.persona, cx + 24 + name_w, cy, plate.right - cx - 30 - name_w, settings_body_font_.Get(), gray(0.68f, alpha));

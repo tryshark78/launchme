@@ -58,6 +58,7 @@ home_widgets::Placement Launcher::homeWidgets() const {
 
 home_widgets::Spots Launcher::homeWidgetSpots() const {
     const auto view = renderer_.viewport();
+    if (psfiveActive() && selected_<cards_.size() && cards_[selected_].game.kind==GameKind::explore) return {};
     auto spots = home_widgets::spots(homeWidgets(), view.width, view.height, settings_.glance, settings_.companion);
     if (snitchActive()) { // Small shortcuts beside the profile; the clock owns the right corner.
         float left = 164;

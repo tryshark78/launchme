@@ -154,6 +154,9 @@ inline wchar_t categoryGlyph(int category) {
     case Category::media: return 0xE8B9;
     case Category::audio: return 0xE767;
     case Category::controllers: return 0xE7FC;
+#ifdef _WIN32
+    case Category::integrations: return 0xE71B;
+#endif
     case Category::plugins: return 0xEA86;
     case Category::companion: return 0xE8F2;
     case Category::storage: return 0xEDA2; // HardDrive / SSD glyph.

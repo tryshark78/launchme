@@ -6,6 +6,9 @@
 #include "renderer.hpp"
 #include "renderer_internal.hpp"
 #include "psfive_layout.hpp"
+#include "station_light.hpp"
+#include "explore_grid.hpp"
+#include "station_cards.hpp"
 #include "../i18n/i18n.hpp"
 
 #include <algorithm>
@@ -80,22 +83,130 @@ void Renderer::drawPsfive() {
     drawPsfiveBackdrop(opened);
     beginScreenForeground();
     drawPsfiveTopBar();
+    if (selected_ < cards.size() && cards[selected_].game.kind == GameKind::explore) {
+        // Welcome Hub grid from Aris' home.css and explore.js. In a native
+        // non-scrolling row fit all four columns; fold the last pair on portrait.
+        using namespace D2D1;
+        const explore_grid::Layout grid(width,height);
+        const float unit=grid.unit,left=grid.left,top=grid.top;
+        int panelIndex=0;
+        textLine(L"С возвращением, "+context_->player_name,left,top-28,width-2*left,
+                 psfive_name_font_.Get(),gray(1));
+        D2D1_MATRIX_3X2_F saved;
+        target_->GetTransform(&saved);
+        auto label=[&](const std::wstring& text,float x,float y,float span,bool dim=false) {
+            textLine(text,x,y,span,dim?settings_body_font_.Get():psfive_summary_font_.Get(),gray(dim?.76f:1.f));
+        };
+        auto icon=[&](wchar_t id,float x,float y,float size=32.f){desktopGlyph(id,x,y,size,gray(.95f));};
+        auto panel=[&] {
+            const int i=panelIndex++;
+            const auto t=explore_grid::tiles[i];
+            const float progress=context_->player_motion?StationMotion::ease((context_->station.age-.04f*t.col)/.32f):1.f;
+            const float x=left+528*grid.col(t)*unit;
+            const float y=top+(176*grid.row(t)+28*(1-progress))*unit;
+            target_->SetTransform(Matrix3x2F::Scale(unit,unit)*Matrix3x2F::Translation(x,y)*saved);
+            const bool focus=context_->psfive_action==i;
+            brush(ColorF(focus?0x292d35:0x17191e));
+            target_->FillRoundedRectangle(RoundedRect(RectF(0,0,504,176.f*t.rows-24),16,16),solid_.Get());
+            if(focus){
+                brush(gray(1));
+                target_->DrawRoundedRectangle(RoundedRect(RectF(-5,-5,509,176.f*t.rows-19),21,21),solid_.Get(),3.5f);
+            }
+        };
+        panel();
+        uint64_t minutes=0,most=0;
+        std::wstring title=L"Пока нет данных";
+        for (const auto& card:cards) if (isGame(card.game)) {
+            minutes+=card.game.store_playtime_minutes;
+            if (card.game.store_playtime_minutes>most) { most=card.game.store_playtime_minutes; title=card.game.name; }
+        }
+        icon(L'\xE823',32,31);
+        label(std::to_wstring(minutes/60)+L" ч",58,31,145);
+        drawControllerIcon(210,15,32,gray(1));
+        label(std::to_wstring(context_->explore_games),258,31,190);
+        icon(L'\xE735',32,78,26); label(title,58,78,425);
+        label(L"Чаще всего в этом ряду",18,114,366,true);
+        const float share=minutes?static_cast<float>(most)/minutes:0;
+        if (minutes) label(std::to_wstring(static_cast<int>(share*100))+L"%",418,114,70,true);
+        line(18,134,486,134,gray(.29f),6);
+        if (share>0) line(18,134,18+468*share,134,gray(1),6);
+        panel();
+        const bool connected=context_->explore_connected;
+        brush(gray(connected?.9f:.35f));
+        target_->DrawEllipse(Ellipse(Point2F(78,76),49,49),solid_.Get(),6);
+        drawControllerIcon(50,48,56,gray(connected?1.f:.55f));
+        label(connected?L"Геймпад":L"Нет геймпада",155,56,330);
+        label(connected?(context_->explore_battery>=0?std::to_wstring(context_->explore_battery)+L"%":L"Подключён"):
+            L"Подключи геймпад для игры",155,96,330,true);
+        panel();
+        icon(L'\xEDA2',35,33);
+        label(L"Хранилище",64,33,295);
+        label(context_->explore_space.empty()?L"Нет данных":context_->explore_space,20,91,340,true);
+        brush(gray(.35f)); target_->DrawEllipse(Ellipse(Point2F(427,76),51,51),solid_.Get(),11);
+        const float used=std::clamp(context_->explore_usage,0.f,1.f);
+        for (int j=0;j<100*used;++j) {
+            const float a=j*.062832f;
+            line(427+51*std::sin(a),76-51*std::cos(a),427+51*std::sin(a+.066f),
+                 76-51*std::cos(a+.066f),ColorF(0x4ea2eb),11);
+        }
+        if (!context_->explore_space.empty()) label(std::to_wstring(int(100*used))+L"%",398,76,72,true);
+        panel();
+        if (!screenshot_thumbs_.empty() && screenshot_thumbs_[0].bitmap)
+            fillPoster(screenshot_thumbs_[0],RectF(0,0,504,504),16,1,false,nullptr);
+        else {
+            icon(L'\xEB9F',252,226,76);
+            textLine(L"Нет снимков",20,300,464,settings_body_font_.Get(),gray(.77f),DWRITE_TEXT_ALIGNMENT_CENTER);
+        }
+        icon(L'\xE722',35,36); label(L"Галерея",65,36,412);
+        panel();
+        icon(L'\xE716',35,36); label(L"Друзья в сети",64,36,360);
+        label(std::to_wstring(context_->explore_friends),439,36,58);
+        icon(L'\xE902',252,152,64);
+        textLine(context_->explore_friends?L"Список друзей в меню":L"Нет друзей в сети",12,219,480,
+            settings_body_font_.Get(),gray(.78f),DWRITE_TEXT_ALIGNMENT_CENTER);
+        panel();
+        float start=20;
+        for (size_t j=0;j<cards.size() && j<covers_.size();++j) if (isGame(cards[j].game)) {
+            if (covers_[j].bitmap) { fillPoster(covers_[j],RectF(16,16,136,136),10,1,false,nullptr); start=156; }
+            break;
+        }
+        label(L"Недавняя игра",start,46,486-start,true);
+        label(context_->explore_last.empty()?L"Нет игр":context_->explore_last,start,94,486-start);
+        panel();
+        icon(L'\xE946',35,36); label(L"Что нового",64,36,400);
+        if (!glance_thumbnails_.empty() && glance_thumbnails_[0].bitmap)
+            fillPoster(glance_thumbnails_[0],RectF(16,78,488,312),10,1,false,nullptr);
+        else {
+            drawGlanceGlyph(252,149,58,gray(.88f));
+            textLine(L"Новости игр в Glance",14,218,476,settings_body_font_.Get(),gray(.8f),DWRITE_TEXT_ALIGNMENT_CENTER);
+        }
+        panel();
+        icon(L'\xE896',35,36); label(L"Загрузки",64,36,405);
+        label(context_->downloads_moving?L"Активных загрузок — "+std::to_wstring(context_->downloads_moving):
+            L"Нет активных загрузок",18,103,468,true);
+        target_->SetTransform(saved);
+    }
     drawPsfiveDetailsVeil(); // Under the logo and buttons: they stand over the sheet's veil.
-    // The start-up intro (psfive_layout::intro): the logo and buttons fade in after the row, without
-    // their frosted glass meanwhile (it copies the target, which a pushed layer does not allow).
-    // They fade out the same way as the details scroll over them.
-    const float chrome = std::clamp(context_->psfive_intro, 0.0f, 1.0f) * (1.0f - opened);
-    if (chrome >= 0.999f) {
+    // Home's hubRise: 28 design pixels up over 320 ms, starting at 395 ms.
+    const float rise = context_->player_motion && context_->psfive_action<0 && hub<.001f ?
+        std::clamp((context_->station.age-.395f)/.32f,0.f,1.f) : 1.f;
+    const float travel = (1-rise)*(1-rise);
+    const float chrome = std::clamp(context_->psfive_intro,0.f,1.f)*(1-opened)*(1-travel);
+    if (chrome > .004f) {
+        D2D1_MATRIX_3X2_F saved;
+        target_->GetTransform(&saved);
+        if (chrome < .999f) {
+            target_->SetTransform(D2D1::Matrix3x2F::Translation(0,23.333f*travel)*saved);
+            target_->PushLayer(D2D1::LayerParameters(D2D1::InfiniteRect(),nullptr,D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,
+                D2D1::IdentityMatrix(),chrome),nullptr);
+        }
         drawPsfiveLogo(lift);
-        drawPsfiveSummary(lift);
-        drawPsfiveButtons(); // Last before the shade: its glass blurs everything drawn so far.
-    } else if (chrome > 0.004f) {
-        target_->PushLayer(D2D1::LayerParameters(D2D1::InfiniteRect(), nullptr, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,
-                                                 D2D1::IdentityMatrix(), chrome), nullptr);
-        drawPsfiveLogo(lift);
-        drawPsfiveSummary(lift);
-        drawPsfiveButtons(false);
-        target_->PopLayer();
+        if (hub>.001f) drawPsfiveSummary(lift);
+        drawPsfiveButtons();
+        if (chrome < .999f) {
+            target_->PopLayer();
+            target_->SetTransform(saved);
+        }
     }
     drawQuickShade();
     // Every shadow first: the tiles sit close, so none may fall over a neighbour (the focused
@@ -206,6 +317,21 @@ void Renderer::drawPsfiveLabel(const GameCard& card, const GameCard& placed) {
     const std::wstring name = game.kind == GameKind::all ? std::wstring(tr(L"Biblioteka")) : game.name;
     // With every new focus the name slides in a little from the left as it fades in (as on the PS5).
     x -= 12.0f * (1.0f - smoothFade(detail_ * 2.5f)) * (1.0f - hub);
+    if (game.kind==GameKind::explore) {
+        const auto cursor=station_cards::pointer(hwnd_,viewport_.scale);
+        const bool over=card.contains(cursor.x,cursor.y) && context_->quick_progress<.01f;
+        const float hover=context_->player_motion?smoothHover(0x50530101u,over):float(over);
+        // .tile-title uses 30px Regular, default tracking on a 1080px canvas.
+        const float scale=25.f/30.f;
+        D2D1_MATRIX_3X2_F saved;
+        target_->GetTransform(&saved);
+        target_->SetTransform(D2D1::Matrix3x2F::Scale(scale,scale)*D2D1::Matrix3x2F::Translation(x,center)*saved);
+        const float space=std::max(40.f,right-x)/scale;
+        textLine(name,0,2,space,psfive_tab_idle_font_.Get(),gray(0,.5f*alpha));
+        textLine(name,0,0,space,psfive_tab_idle_font_.Get(),gray(.88f+.12f*hover,alpha));
+        target_->SetTransform(saved);
+        return;
+    }
     // A soft dark copy under the light name keeps it legible over a bright full-screen picture.
     textLine(name, x + 1, center + 1.5f, std::max(40.0f, right - x), psfive_name_font_.Get(), D2D1::ColorF(0, 0, 0, 0.6f * alpha));
     textLine(name, x, center, std::max(40.0f, right - x), psfive_name_font_.Get(), gray(0.98f, alpha));
@@ -215,6 +341,26 @@ void Renderer::drawPsfiveLabel(const GameCard& card, const GameCard& placed) {
 }
 
 // Right to left: the clock (optional), Menu (the quick bar) and Widgets (the right drawer).
+static void drawStationSmile(ID2D1RenderTarget* target_, ID2D1SolidColorBrush* solid_, float x, float y,
+                             float half, float light, float opacity) {
+    const float corner=.31f*half;
+    solid_->SetColor(D2D1::ColorF(.89f+.11f*light,.89f+.11f*light,.89f+.11f*light,opacity));
+    target_->FillRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(x-half,y-half,x+half,y+half),corner,corner),solid_);
+    const auto ink=D2D1::ColorF(0x303743,opacity);
+    solid_->SetColor(ink);
+    for (float side:{-1.f,1.f})
+        target_->FillEllipse(D2D1::Ellipse(D2D1::Point2F(x+side*half*.33f,y-half*.24f),half*.078f,half*.113f),solid_);
+    const float pen=half*.096f;
+    auto smile=[&](float t) { return D2D1::Point2F(x+t*half*.44f,y+half*(.46f-.22f*t*t)); };
+    auto a=smile(-1);
+    for (int j=0;j<=20;++j) {
+        const auto b=smile(j*.1f-1);
+        if (j) target_->DrawLine(a,b,solid_,pen);
+        target_->FillEllipse(D2D1::Ellipse(b,pen*.5f,pen*.5f),solid_);
+        a=b;
+    }
+}
+
 void Renderer::drawPsfiveTopBar() {
     using namespace psfive_layout;
     const float width = viewport_.width;
@@ -282,7 +428,7 @@ void Renderer::drawPsfiveTopBar() {
         const auto r = clock(width);
         textLine(context_->psfive_clock, r.left, top_center, r.right - r.left, psfive_clock_font_.Get(), gray(0.96f, opacity), DWRITE_TEXT_ALIGNMENT_TRAILING);
     }
-    // Gliding white circle across Search, Notifications & Settings icons.
+    // Gliding white circle across Search, Notifications, Profile & Settings icons.
     if (context_->psfive_top >= 0) {
         const float at = std::clamp(context_->psfive_top_glide.value_or(static_cast<float>(context_->psfive_top)), 0.0f, static_cast<float>(top_count - 1));
         const int lo = static_cast<int>(std::floor(at));
@@ -300,6 +446,23 @@ void Renderer::drawPsfiveTopBar() {
             ? std::clamp(1.0f - std::abs(static_cast<float>(i) - context_->psfive_top_glide.value_or(static_cast<float>(context_->psfive_top))), 0.0f, 1.0f)
             : 0.0f;
         const auto ink = buttonInk(focus_weight, true, opacity);
+        if (i == top_profile) {
+            const bool over = station_cards::pointer(hwnd_,viewport_.scale).inside(cx,cy,icon_radius);
+            const float hover = context_->player_motion ? smoothHover(0x50530102u,over) : float(over);
+            const float light = std::max(focus_weight,hover);
+            const float radius = 19.f + 3.f*light;
+            const auto circle = D2D1::Ellipse(D2D1::Point2F(cx,cy),radius,radius);
+            brush(D2D1::ColorF(0x303743,opacity));
+            target_->FillEllipse(circle,solid_.Get());
+            const int index = context_->player_index;
+            auto* photo = context_->player_avatars && index>=0 && index<8
+                ? dialogImage(player_images_[index],context_->player_avatars[index]) : nullptr;
+            if (photo) fillPoster(*photo,D2D1::RectF(cx-radius,cy-radius,cx+radius,cy+radius),radius,opacity,false,nullptr);
+            else drawStationSmile(target_.Get(),solid_.Get(),cx,cy,radius*.61f,light,opacity);
+            brush(gray(1,opacity*(.65f+.35f*light)));
+            target_->DrawEllipse(circle,solid_.Get(),1.4f+light);
+            continue;
+        }
         const wchar_t glyph = i == top_search ? L'\xE721' : i == top_notifications ? L'\xEA8F' : L'\xE713';
         desktopGlyph(glyph, cx, cy, 22.0f, ink);
         if (i == top_notifications && (context_->notifications_unread > 0 || context_->notifications_dnd)) {
@@ -353,7 +516,7 @@ void Renderer::drawPsfiveMoreMenu() {
 // has none. It rises with the buttons over the quick bar and fades with a new focus.
 void Renderer::drawPsfiveLogo(float lift) {
     if (selected_ >= cards_->size() || !isGame((*cards_)[selected_].game)) return;
-    const float width = viewport_.width, bottom = psfive_layout::logoBottom(viewport_.height, lift, context_->psfive_raise, context_->psfive_summary_shown);
+    const float width = viewport_.width, bottom = psfive_layout::logoBottom(viewport_.height, lift, context_->psfive_raise, context_->psfive_summary_shown && context_->psfive_corner>.001f);
     const float left = psfive_layout::anchorX(context_->psfive_scale);
     const float fade = smoothFade(detail_) * (1.0f - smoothFade(context_->quick_progress));
     if (auto box = cornerLogoRect(std::min(psfive_layout::logo_width, width * 0.4f), psfive_layout::logo_height, left, bottom); !context_->title_text && box) {
@@ -424,7 +587,7 @@ void Renderer::drawPsfiveSummary(float lift) {
 // "Graj" (the game's primary action) and "…" (its menu) on grey frosted glass: the background
 // under them blurred and greyed. The focused one is white with dark ink, the white pill gliding
 // between them (ViewContext::psfive_action_glide). Both rise over the quick bar while it is open.
-void Renderer::drawPsfiveButtons(bool frost) {
+void Renderer::drawPsfiveButtons(bool /*frost*/) {
     if (selected_ >= cards_->size()) return;
     const auto& game = (*cards_)[selected_].game;
     if (!isGame(game) || game.kind == GameKind::catalog) return;
@@ -435,21 +598,11 @@ void Renderer::drawPsfiveButtons(bool frost) {
     const int focus = lift < 0.5f ? context_->psfive_action : -1;
     const float pill_alpha = 1.0f - lift;
     const auto play_rect = psfive_layout::action(0, height, scale, lift, raise), more_rect = psfive_layout::action(1, height, scale, lift, raise);
-    // One copy and blur for both (a second copy would already hold the first button's glass).
+    // The reference uses translucent white idle buttons without a blur pass.
     const D2D1_ROUNDED_RECT pills[] = {pill(box(play_rect)), pill(box(more_rect))};
-    Microsoft::WRL::ComPtr<ID2D1RoundedRectangleGeometry> glass[2];
-    Microsoft::WRL::ComPtr<ID2D1GeometryGroup> both;
-    if (frost && glass_level_ > 0.01f && SUCCEEDED(factory_->CreateRoundedRectangleGeometry(pills[0], glass[0].GetAddressOf())) &&
-        SUCCEEDED(factory_->CreateRoundedRectangleGeometry(pills[1], glass[1].GetAddressOf()))) {
-        ID2D1Geometry* shapes[] = {glass[0].Get(), glass[1].Get()};
-        if (SUCCEEDED(factory_->CreateGeometryGroup(D2D1_FILL_MODE_WINDING, shapes, 2, both.GetAddressOf())) && frostCapture(both.Get(), 12))
-            frostDraw(both.Get());
-    }
-    for (int i = 0; i < psfive_layout::action_count; ++i) {
-        // Respects ButtonIdle setting (neutral, tinted, dark) and enabled contrast.
-        const bool enabled = i != 0 || context_->primary_enabled;
-        brush(buttonIdleTint(false, enabled, 1.0f));
-        target_->FillRoundedRectangle(pills[i], solid_.Get());
+    for (const auto& shape:pills) {
+        brush(gray(1,.059f));
+        target_->FillRoundedRectangle(shape,solid_.Get());
     }
     if (context_->psfive_action >= 0 && pill_alpha > 0.004f) {
         auto r = psfive_layout::action(context_->psfive_action, height, scale, lift, raise);
@@ -480,15 +633,202 @@ void Renderer::drawPsfiveButtons(bool frost) {
         target_->FillEllipse(D2D1::Ellipse(D2D1::Point2F(cx + dot * 14.0f, cy), 3.3f, 3.3f), solid_.Get());
 }
 
-void Renderer::drawPsfiveFrame(float x, float y, float size, D2D1_COLOR_F tint, float alpha) {
+void Renderer::drawPsfiveFrame(float x, float y, float size, D2D1_COLOR_F, float alpha) {
     const float out = psfive_layout::frame_gap + psfive_layout::frame_width * 0.5f;
     const auto shape = tileShape(D2D1::RectF(x - out, y - out, x + size + out, y + size + out), tile_shape_);
     if (!shape) return;
-    // Nearly white, with a touch of the cover's colour.
-    if (glow_trace_) {
-        drawOrbitOutline(shape.Get(), D2D1::ColorF(std::lerp(tint.r, 1.0f, 0.7f), std::lerp(tint.g, 1.0f, 0.7f), std::lerp(tint.b, 1.0f, 0.7f)), alpha, psfive_layout::frame_width);
+    brush(gray(1,alpha));
+    target_->DrawGeometry(shape.Get(),solid_.Get(),psfive_layout::frame_width);
+}
+
+void Renderer::drawStationSky() {
+    const float w=viewport_.width,h=viewport_.height;
+    const auto rect=D2D1::RectF(0,0,w,h);
+    const float t=context_->player_motion?context_->station_time:0.f;
+    const int frame=static_cast<int>(t*20);
+    const auto props=D2D1::BitmapProperties(D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM,D2D1_ALPHA_MODE_PREMULTIPLIED));
+    using station::Light;
+    using station::Dust;
+    if (!station_light_ || station_frame_!=frame) {
+        static thread_local Light light;
+        auto pixels=light.frame(frame*.05f);
+        const auto hr=station_light_?station_light_->CopyFromMemory(nullptr,pixels,4*Light::width):
+            target_->CreateBitmap(D2D1::SizeU(Light::width,Light::height),pixels,4*Light::width,props,station_light_.GetAddressOf());
+        if (SUCCEEDED(hr)) station_frame_=frame;
+    }
+    if (station_light_) target_->DrawBitmap(station_light_.Get(),rect);
+    else { brush(D2D1::ColorF(0x101421)); target_->FillRectangle(rect,solid_.Get()); }
+    if (context_->screen==ScreenMode::settings && !context_->players) return;
+    static const Dust dust;
+    if (!station_dust_ && FAILED(target_->CreateBitmap(D2D1::SizeU(3*Dust::side,Dust::side),dust.atlas.data(),
+        12*Dust::side,props,station_dust_.GetAddressOf()))) return;
+    const float fade=context_->players && context_->station.exit>=0 ? 1-std::min(1.f,context_->station.exit/.36f):1.f;
+    for (const auto& g:dust.grains) {
+        const float phase=std::fmod(g.phase+g.speed*t,1.f);
+        const float a=std::sin(phase*3.14159265f);
+        const float u=g.x+g.sway*std::sin(phase*6.283185f+g.x*18);
+        const float v=.83f-.185f*u+g.y+.04f*std::sin(5*u+phase*2)-.075f*(phase-.5f);
+        const float x=w*u,y=h*v,r=g.r*std::min(w/1600.f,h/900.f);
+        float sx=static_cast<float>(g.layer*Dust::side);
+        target_->DrawBitmap(station_dust_.Get(),D2D1::RectF(x-r,y-r,x+r,y+r),
+            fade*a*a*g.opacity*(g.layer==0?1.f:.65f),D2D1_BITMAP_INTERPOLATION_MODE_LINEAR,
+            D2D1::RectF(sx,0,sx+Dust::side,Dust::side));
+    }
+}
+
+void Renderer::drawPlayers() {
+    const auto& names=*context_->players;
+    auto avatar=[&](int index,float x,float y,float radius,float opacity) {
+        if (!context_->player_avatars || index<0 || index>=8) return false;
+        const auto& bytes=context_->player_edit && index==context_->player_focus ?
+            context_->player_draft : context_->player_avatars[index];
+        auto* pic=dialogImage(player_images_[index],bytes);
+        if (!pic) return false;
+        fillPoster(*pic,D2D1::RectF(x-radius,y-radius,x+radius,y+radius),radius,opacity,false,nullptr);
+        return true;
+    };
+    const float w=viewport_.width,h=viewport_.height;
+    const float gap=context_->ps_style?station_cards::gap(w,h):std::min(290.f,w*.32f);
+    if (context_->ps_style) {
+        const auto& m=context_->station;
+        const float age=context_->player_motion?m.age:10.f;
+        const bool leaving=context_->player_motion && m.exit>=0;
+        const float out=leaving?m.exit:0.f;
+        auto fade=[](float t){ t=std::clamp(t,0.f,1.f); return t*t*(3-2*t); };
+        const float gone=fade((out-.125f)/.19f), hide=fade(out/.105f);
+        // Blend the picker over Home when opened from the avatar. Keep the startup fade.
+        const bool fromProfile = context_->psfive_top == psfive_layout::top_profile;
+        const bool blend = fromProfile && age < .32f && !leaving;
+        if (blend) target_->PushLayer(D2D1::LayerParameters(D2D1::InfiniteRect(),nullptr,
+            D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,D2D1::IdentityMatrix(),fade(age/.32f)),nullptr);
+        drawStationSky();
+        if (!fromProfile && age<.55f) {
+            brush(gray(0,1-fade(age/.55f)));
+            target_->FillRectangle(D2D1::RectF(0,0,w,h),solid_.Get());
+        }
+        auto caption=[&](const std::wstring& s,float x,float y,float width,IDWriteTextFormat* font,float a) {
+            if (a>.002f) textLine(s,x-width*.5f,y,width,font,gray(1,a),DWRITE_TEXT_ALIGNMENT_CENTER);
+        };
+        const float labels=fade((age-.75f)/.49f);
+        const float y=station_cards::center(h);
+        const auto cursor=station_cards::pointer(hwnd_,viewport_.scale);
+        const float unit=std::clamp(h/900.f,1.f,1.42f);
+        if (!context_->psfive_clock.empty()) textLine(context_->psfive_clock,w-236,60,172,psfive_clock_font_.Get(),
+            gray(.95f,fade((age-.55f)/.35f)*(1-gone)),DWRITE_TEXT_ALIGNMENT_TRAILING);
+        caption(L"Добро пожаловать в GAME STATION",w*.5f,y-295*unit,w-48,
+            w<1100?psfive_name_font_.Get():hero_font_.Get(),fade((age-.1f)/.32f)*(1-gone));
+        caption(context_->player_edit?L"Имя профиля":L"Кто играет?",w*.5f,y-234*unit,w-48,
+            psfive_summary_font_.Get(),.75f*labels*(1-gone));
+        const int count=static_cast<int>(names.size()), selected=context_->player_focus;
+        const float center=context_->player_motion?m.offset:static_cast<float>(selected==count?-1:selected);
+        for(int i=count<8?-1:0;i<count;++i) {
+            const int idx=i<0?count:i;
+            const bool active=selected==idx;
+            const float entry=age-.2f-std::min(4,std::abs(i-int(m.target)+1))*.075f;
+            const float arrive=StationMotion::ease(entry/.4f);
+            const float pop=.13f+.87f*StationMotion::ease(entry/.35f);
+            const float focus=m.power?0:std::max(0.f,1-std::abs(i-center))*StationMotion::ease((age-.8f)/.4f);
+            const float shift=active?0:(i<center?-1.f:1.f)*92.f*StationMotion::ease(out/.14f);
+            const float x=w*.5f+(i-center)*gap+(i<center?75.f:92.f)*(1-arrive)+shift;
+            const float opacity=arrive*(active?1-gone:1-fade(out/.1f));
+            const float scale=active?1+.24f*StationMotion::ease(out/.15f):1-.68f*fade(out/.14f);
+            const float baseRadius=gap*station_cards::radius*std::lerp(station_cards::idle,1.f,focus)*pop*scale;
+            const bool over=!leaving && !m.power && cursor.inside(x,y,baseRadius);
+            const float hover=context_->player_motion?smoothHover(0x50530000u+idx,over):float(over);
+            const float r=baseRadius*(1+.045f*hover);
+            if (x+r<0 || x-r>w || opacity<.001f) continue;
+            const float light=std::max(focus,hover);
+            const auto disc=D2D1::Ellipse(D2D1::Point2F(x,y),r,r);
+            const auto bounds=D2D1::RoundedRect(D2D1::RectF(x-r,y-r,x+r,y+r),r,r);
+            const auto tint=i<0?gray(1,.09f+hover*.07f):D2D1::ColorF(0x46505f,.53f+.16f*light);
+            if (glass_level_>.01f && light>.001f)
+                glassFill(glassPanel(bounds,16),tint,opacity);
+            else {
+                brush(D2D1::ColorF(tint.r,tint.g,tint.b,tint.a*opacity));
+                target_->FillEllipse(disc,solid_.Get());
+            }
+            brush(gray(1,(.11f+.14f*light)*opacity));
+            target_->DrawEllipse(disc,solid_.Get(),1);
+            if (light>.001f && !leaving) {
+                const float ring=StationMotion::ease((age-.98f)/.22f);
+                const float radius=r*(1.12f-.12f*ring)+gap*(6.5f/352.f);
+                const auto edge=D2D1::Ellipse(disc.point,radius,radius);
+                for (int band=1;band<=5;++band) {
+                    brush(D2D1::ColorF(0xe3e5ff,opacity*ring*light*(.043f+.036f*hover)/band));
+                    target_->DrawEllipse(edge,solid_.Get(),gap*.028f*band);
+                }
+                brush(gray(1,opacity*ring*std::max(focus,.68f*hover)));
+                target_->DrawEllipse(edge,solid_.Get(),gap*(3.f/352.f));
+            }
+            if (i<0 && !(active && context_->player_edit)) {
+                line(x-r*.21f,y,x+r*.21f,y,gray(1,opacity),7*pop);
+                line(x,y-r*.21f,x,y+r*.21f,gray(1,opacity),7*pop);
+            } else if (!avatar(idx,x,y,std::max(1.f,r-3),opacity)) {
+                // Fall back to the smile only for missing or unreadable avatars.
+                drawStationSmile(target_.Get(),solid_.Get(),x,y,.575f*r,light,opacity);
+            }
+            auto name=i<0?std::wstring(L"Добавить"):names[i];
+            if(active && context_->player_edit) name=context_->player_text.empty()?L"Игрок "+std::to_wstring(idx+1):context_->player_text+L"│";
+            caption(name,x,y+gap*station_cards::name,gap-12,psfive_name_font_.Get(),
+                    labels*(1-hide)*std::lerp(i<0?.53f:.78f,1.f,light));
+            if (active && context_->player_edit) {
+                caption(L"Выбрать аватар",x,y+gap*station_cards::options,gap-12,menu_font_.Get(),labels);
+                caption(L"Сохранить",x,y+gap*.84f,gap-12,menu_font_.Get(),labels);
+            }
+            if (active && !m.power && !context_->player_edit && i>=0) {
+                const float a=labels*(1-hide)*focus;
+                drawControllerIcon(x-16,y-gap*.54f-16,32,gray(1,a));
+                caption(L"Изменить профиль",x,y+gap*station_cards::options,gap-12,menu_font_.Get(),a);
+            }
+        }
+        const float footer=labels*(1-gone);
+        const auto power=D2D1::Ellipse(D2D1::Point2F(w*.5f,h-56),31,31);
+        brush(gray(1,footer*(m.power?.22f:.09f))); target_->FillEllipse(power,solid_.Get());
+        if (m.power) { brush(gray(1,footer)); target_->DrawEllipse(power,solid_.Get(),2); }
+        desktopGlyph(L'\xE7E8',w*.5f,h-56,26,gray(1,footer));
+        if (context_->hint_device!=HintDevice::keyboard)
+            caption(context_->player_edit?L"Y   Аватар     A   Сохранить":L"X   Изменить     A   Выбрать",w-170,h-45,310,menu_font_.Get(),footer);
+        if (!context_->player_error.empty()) caption(context_->player_error,w*.5f,h-120,w-48,menu_font_.Get(),1);
+        if (blend) target_->PopLayer();
         return;
     }
-    brush(D2D1::ColorF(std::lerp(tint.r, 1.0f, 0.7f), std::lerp(tint.g, 1.0f, 0.7f), std::lerp(tint.b, 1.0f, 0.7f), 0.95f * alpha));
-    target_->DrawGeometry(shape.Get(), solid_.Get(), psfive_layout::frame_width);
+    { brush(D2D1::ColorF(0x13161c)); target_->FillRectangle(D2D1::RectF(0,0,w,h),solid_.Get()); }
+    auto label=[&](const std::wstring& s,float x,float y,float width,IDWriteTextFormat* font,float alpha=1.f) {
+        textLine(s,x-width*.5f,y,width,font,gray(1,alpha),DWRITE_TEXT_ALIGNMENT_CENTER);
+    };
+    const int count=static_cast<int>(names.size()), selected=context_->player_focus;
+
+    label(L"Добро пожаловать в GAME STATION",w*.5f,h*.17f,w-48,w<1100?psfive_name_font_.Get():hero_font_.Get());
+    label(context_->player_edit?L"Имя профиля":L"Кто играет?",w*.5f,h*.25f,w-48,menu_font_.Get(),.82f);
+    const unsigned colors[]={0x3241b8,0x236e78,0x9a415a,0x624395,0x9b5728,0x356241,0x385d8e,0x853975};
+    for(int i=-1;i<count;++i) {
+        if(i<0 && count>=8) continue;
+        const int idx=i<0?count:i;
+        const int slot=selected==count?-1:selected;
+        float x=w*.5f+gap*(i-slot), y=h*.50f;
+        if(x<gap*.42f || x>w-gap*.42f) continue;
+        const bool active=selected==idx;
+        const float r=gap*(active?.406f:.30f);
+        auto disc=D2D1::Ellipse(D2D1::Point2F(x,y),r,r);
+        brush(i<0?gray(1,.11f):D2D1::ColorF(colors[i],active?1.f:.8f)); target_->FillEllipse(disc,solid_.Get());
+        if (active) {
+            brush(gray(1,.98f)); target_->DrawEllipse(disc,solid_.Get(),7);
+            brush(gray(1,.44f)); target_->DrawEllipse(D2D1::Ellipse(disc.point,r+12,r+12),solid_.Get(),1.7f);
+        }
+        if(avatar(idx,x,y,r-3,active?1.f:.8f)) { /* photo */ }
+        else if(i<0) {
+            line(x-r*.28f,y,x+r*.28f,y,gray(1),7);
+            line(x,y-r*.28f,x,y+r*.28f,gray(1),7);
+        } else {
+            brush(gray(1,.94f)); target_->FillEllipse(D2D1::Ellipse(D2D1::Point2F(x,y-r*.18f),r*.21f,r*.21f),solid_.Get());
+            target_->FillRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(x-r*.39f,y+r*.09f,x+r*.39f,y+r*.40f),r*.16f,r*.16f),solid_.Get());
+        }
+        auto name=i<0?std::wstring(L"Добавить"):names[i];
+        if(active && context_->player_edit) name=context_->player_text.empty()?L"Игрок "+std::to_wstring(idx+1):context_->player_text+L"│";
+        label(name,x,y+gap*.56f,gap-12,menu_font_.Get(),active?1.f:.74f);
+    }
+    if (context_->player_edit || selected<count)
+        label(context_->player_edit?L"Выбрать аватар":L"Изменить профиль",w*.5f,h*.5f+gap*.69f,w-32,menu_font_.Get());
+    if (context_->player_edit) label(L"Сохранить",w*.5f,h*.5f+gap*.84f,w-32,menu_font_.Get());
+    if (!context_->player_error.empty()) label(context_->player_error,w*.5f,h*.92f,w-36,settings_body_font_.Get());
 }

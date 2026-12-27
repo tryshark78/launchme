@@ -54,8 +54,7 @@ void Renderer::drawDesktopTitlebar(const Layout& layout, const View& view) {
     } else desktopSpecularRim(search, 9, 0.55f + 0.40f * search_hover);
     desktopGlyph(glyph::search, search.left + 18, cy, 14, palette::muted(ink_alpha));
     const float text_left = layout.searchTextLeft(view.search_scope.size());
-    const bool hint = view.query.empty() && search.right - text_left > 236;
-    const float text_right = search.right - (hint ? 104 : view.query.empty() ? 8 : 36);
+    const float text_right = search.right - (view.query.empty() ? 8 : 36);
     if (!view.search_scope.empty()) {
         const auto chip = layout.searchScope(view.search_scope.size());
         const bool over = view.hover.target == Target::search_scope;
@@ -69,12 +68,6 @@ void Renderer::drawDesktopTitlebar(const Layout& layout, const View& view) {
     if (view.query.empty()) {
         textLine(tr(L"Szukaj w bibliotece"), text_left, cy, text_right - text_left, desktop_font_.Get(), palette::muted(0.85f * ink_alpha));
         if (view.search_focus && view.caret_on) text(L"│", text_left - 1, text_top, 8, metrics.line, desktop_font_.Get(), palette::text());
-        else if (!view.search_focus && hint) {
-            const Rect key{search.right - 96, cy - 10, search.right - 10, cy + 10};
-            desktopStroke(key, 5, gray(1, 0.12f));
-            // Ctrl+F filters the library; Ctrl+K opens global command/quick search.
-            textLine(L"Ctrl+F / K", key.left, cy, key.right - key.left, desktop_small_font_.Get(), palette::muted(ink_alpha), DWRITE_TEXT_ALIGNMENT_CENTER);
-        }
     } else {
         if (view.search_focus) desktopSelection(view.query, text_left, cy, text_right - text_left, desktop_font_.Get());
         fieldText(view.query, view.caret, view.search_focus && view.caret_on, text_left, text_top, text_right - text_left, metrics.line,

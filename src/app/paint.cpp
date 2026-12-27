@@ -43,6 +43,32 @@ void Launcher::paint(bool overlay) {
     const bool embed = !overlay && desktopEmbedded() && !launchAnimationActive() && !emulation_intro_expanded_; // Urządzenia, kadrowanie, plugin pages in a sheet.
     renderer_.setDesktopViewport(desktop || sheet || embed);
     ViewContext context;
+    context.ps_style = !desktop_mode_ && settings_.home_layout == AppSettings::HomeLayout::psfive;
+    context.player_motion = settings_.screen_transitions;
+    context.player_name = players_[player_];
+    context.hint_device=hintDevice();
+    context.player_index=player_;
+    context.player_avatars=player_avatars_;
+    context.player_draft=player_draft_;
+    context.station = player_motion_;
+    context.station_time = station_time_;
+    if ((player_picker_ || (context.ps_style && player_motion_.exit >= 0 && player_motion_.exit < .36f)) &&
+        !overlay && !bootVideoVisible()) {
+        context.players = &players_;
+        context.player_focus = player_focus_;
+        context.player_edit = player_edit_;
+        context.player_text = player_text_;
+        context.player_error = player_error_;
+    }
+    if (psfiveActive() && selected_ < cards_.size() && cards_[selected_].game.kind == GameKind::explore) {
+        context.explore_games = public_library_.size();
+        context.explore_space=player_storage_;
+        context.explore_usage=player_usage_;
+        context.explore_connected=connected_controllers_>0;
+        if (!connected_pads_.empty()) context.explore_battery=connected_pads_.front().battery.value_or(-1);
+        for (const auto& f : friends_.friends) if (f.status>0 || !f.game.empty()) ++context.explore_friends;
+        for (const auto& card : cards_) if (isGame(card.game)) { context.explore_last = card.game.name; break; }
+    }
     desktopText(); // Pairs the selection with the field that has the focus now.
     std::tie(context.desktop_text_begin, context.desktop_text_end) = desktopTextSelection();
     GameDetails local_details;
@@ -152,7 +178,11 @@ void Launcher::paint(bool overlay) {
     context.library_panel = library_controls_.open() ? library_controls_.panel : library_panel_shown_;
     context.library_list = libraryList();
     context.library_mode = libraryView();
-    context.home_background_pending = (screen_ == ScreenMode::shelves || screen_ == ScreenMode::platform_games) && selectedHeroPending();
+    const bool home_backdrop = screen_ == ScreenMode::shelves || screen_ == ScreenMode::platform_games;
+    context.home_menu_backdrop = home_backdrop && !desktop_mode_ &&
+        (!home_preview_ready_ || selected_ >= cards_.size() || gameKey(cards_[selected_].game) != home_preview_key_);
+    // TV keeps the menu wallpaper until the decoded game image actually fades over it.
+    context.home_background_pending = home_backdrop && desktop_mode_ && selectedHeroPending();
     context.library_options = libraryPresentation();
     context.library_search_progress = library_search_progress_;
     libraryBandContext(context); // Siatka's collection tiles.
@@ -287,7 +317,7 @@ void Launcher::paint(bool overlay) {
             settings_picker_choice_ = settings_state_.choice;
         }
         if (picking != settings_picker_open_) { settings_picker_open_ = picking; settings_picker_changed_ = now; }
-        bool motion = true;
+        bool motion = settings_.screen_transitions;
 #ifdef LAUNCHME_UI_TEST
         motion = picker_motion_for_test_;
 #endif
@@ -305,6 +335,10 @@ void Launcher::paint(bool overlay) {
         context.settings_flash_level = flash;
     }
     context.settings_hover_badge = settings_hover_badge_;
+    if (wallpaper_glide_.valid && settings_.screen_transitions && settingsPicking()) {
+        const auto& b = wallpaper_glide_.box;
+        context.wallpaper_glide = ViewContext::GlideBox{b.left.value, b.top.value, b.right.value, b.bottom.value};
+    }
     context.settings_preview_option = settings_preview_.option;
     context.settings_preview_seconds = settings_preview_.seconds(GetTickCount64());
     context.settings_title = settingsPageTitle();
@@ -802,7 +836,7 @@ void Launcher::paint(bool overlay) {
     if (snitchActive()) {
         context.snitch = true;
         snitchLoadAvatar();
-        context.snitch_avatar = snitch_avatar_;
+        context.snitch_avatar = player_avatars_[player_] ? player_avatars_[player_] : snitch_avatar_;
         context.snitch_profile_progress = snitch_profile_progress_;
         const auto local = local_time_();
         context.snitch_clock = drawer_clock::time(local, i18n::localeName());
@@ -821,6 +855,8 @@ void Launcher::paint(bool overlay) {
     if (weeActive()) fillWeeContext(context);
     if (psfiveActive()) {
         context.psfive = true;
+        // Outside the welcome screen, age the game actions from the last focus change.
+        if (!context.players) context.station.age=library_focus_age_;
         context.psfive_action = psfiveActions() ? psfive_action_ : -1;
         context.psfive_scale = psfiveScale();
         context.psfive_hub = psfive_hub_;
@@ -1192,6 +1228,10 @@ void Launcher::paint(bool overlay) {
     }
     // Store games still arriving: "loading" rather than "no games" while nothing is shown yet.
     // Start-up (startupHold): the cards wait behind the loading state until the libraries are in.
+    if (hintDevice()==HintDevice::keyboard) {
+        context.hints.clear();
+        context.strip_hints=false;
+    }
     renderer_.paint(cards_, selected_, scanning_ || (cards_.empty() && libraryLoading()) || startup_hold_, ambient_time_, detail_, context);
     if (closing_ && exit_progress_ >= 1) exit_black_painted_ = true;
     profiler_.frame(renderer_.timing());

@@ -44,9 +44,27 @@ bool Launcher::gameMusicScreen(ScreenMode screen) const {
            screen == ScreenMode::details || screen == ScreenMode::search || library;
 }
 
+// Shared TV home dwell time, including when per-game music is disabled.
+void Launcher::tickHomePreview(std::chrono::steady_clock::time_point now, bool& needs_paint) {
+    // Keep a settled selection when its details page opens and closes.
+    const bool home = !player_picker_ && !desktop_mode_ && (screen_ == ScreenMode::shelves || screen_ == ScreenMode::platform_games ||
+                                         screen_ == ScreenMode::details);
+    const auto key = home && selected_ < cards_.size() && isGame(cards_[selected_].game)
+        ? gameKey(cards_[selected_].game) : std::string{};
+    if (key != home_preview_key_) {
+        home_preview_key_ = key;
+        home_preview_since_ = now;
+    }
+    const bool ready = !key.empty() && now - home_preview_since_ >= preview_delay;
+    if (ready != home_preview_ready_) {
+        home_preview_ready_ = ready;
+        needs_paint = true;
+    }
+}
+
 const Game* Launcher::gameMusicCandidate() const {
     // TV mode only (like Launchme's own menu music): silent in the desktop window.
-    if (!settings_.game_music || desktop_mode_ || !runtime_started_) return nullptr;
+    if (player_picker_ || !settings_.game_music || desktop_mode_ || !runtime_started_) return nullptr;
     if (tarotOpen() || profileOpen() || bulkCoversOpen()) return nullptr;
     // Game artwork browser and crop editor inherit the music context of the screen that opened
     // them: from a game screen (Details, Shelves, Search, Cinematic/List+ Library, or Game
@@ -196,6 +214,12 @@ void Launcher::tickGameMusic() {
     // Visualizer screensaver drives cached game soundtracks directly (even if downloading is off);
     // keep Launchme's menu music quiet and never trigger remote lookups while it runs.
     // Właściwości gry → Muzyka plays a track to listen to: the game music is its for that while.
+    if (player_picker_) {
+        if (game_music_requested_ || !game_music_key_.empty() || audio_.gameMusicActive() || audio_.gameMusicPaused())
+            stopGameMusic(true);
+        audio_.suppressMusic(false);
+        return;
+    }
     if (music_preview_) {
         if (!custom_editor_.open || !custom_editor_.music()) musicTabStop();
         else { audio_.pauseGameMusic(false); audio_.suppressMusic(true); return; }
@@ -261,24 +285,17 @@ void Launcher::tickGameMusic() {
     const auto* game = gameMusicCandidate();
     const auto key = game ? gameKey(*game) : std::string{};
     const auto now = std::chrono::steady_clock::now();
-    if (key != game_music_key_) {
+    const bool new_home_focus = !key.empty() && key == home_preview_key_ && game_music_since_ < home_preview_since_;
+    if (key != game_music_key_ || new_home_focus) {
         game_music_generation_->fetch_add(1);
-        audio_.cancelPendingGameMusic();
+        audio_.clearGameMusic(false);
         game_music_key_ = key;
-        game_music_since_ = now;
+        game_music_since_ = !key.empty() && key == home_preview_key_ ? home_preview_since_ : now;
         game_music_requested_ = false;
         game_music_missing_ = false;
     }
-    if (key.empty()) {
-        // Non-game tile or screen (Library, Store, consoles, Downloads, Profile, Glance, Tarot…):
-        // fade in Launchme's theme once focus settles so quick scrolling past a tile stays smooth.
-        const bool settled = now - game_music_since_ >= std::chrono::seconds(2);
-        if (settled && !game_music_requested_) { audio_.clearGameMusic(false); game_music_requested_ = true; }
-        audio_.suppressMusic(wallpaper_audio_ || (!settled && audio_.gameMusicActive()));
-        return;
-    }
-    if (!game_music_requested_ && now - game_music_since_ < std::chrono::seconds(2)) {
-        audio_.suppressMusic(wallpaper_audio_ || audio_.gameMusicActive());
+    if (key.empty() || (!game_music_requested_ && now - game_music_since_ < preview_delay)) {
+        audio_.suppressMusic(wallpaper_audio_);
         return;
     }
     audio_.suppressMusic(wallpaper_audio_ || !game_music_missing_);

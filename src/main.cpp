@@ -128,6 +128,7 @@ LRESULT CALLBACK windowProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lpara
         if (message == WM_INPUT) return DefWindowProcW(hwnd, message, wparam, lparam);
         if (message == WM_SETCURSOR && LOWORD(lparam) == HTCLIENT) { SetCursor(nullptr); return TRUE; }
     }
+    if (app && !closing && app->playerInput(message, wparam, lparam)) return 0;
     // The notification-area icon while a game runs (src/app/tray.cpp), and Explorer's restart, after
     // which the icon must be added again.
     static const UINT taskbar_created = RegisterWindowMessageW(L"TaskbarCreated");

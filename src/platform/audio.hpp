@@ -49,6 +49,10 @@ public:
     void launch();
     // Opening a context menu, drawer or quick menu: the pack's open cue, else the navigation one.
     void context();
+    void playerEnter(const AudioClip& clip) {
+        if (!ui_.on || !ui_.menus || ui_video_muted_) return;
+        if (clip.samples.empty() || !playClip(clip, 0.5f * ui_.volume)) context();
+    }
     void drawer();
     void quick();
     // Back (Esc, B): the pack's back cue, at most one per 90 ms (Back repeated to leave several levels).

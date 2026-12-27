@@ -17,7 +17,7 @@ namespace settings_ui {
 // collections page; Emulacja the ROM folders, emulators and systems (Page::emulation opens it);
 // Media i dane the background videos, emulation data and API keys.
 #ifdef _WIN32
-enum class Category { appearance, library, emulation, media, audio, controllers, plugins, companion, storage, system };
+enum class Category { appearance, library, emulation, media, audio, controllers, plugins, companion, storage, system, integrations };
 #else
 // Linux: Zgodność (compat) after Emulacja: Proton and Wine, their prefixes and Windows games' options.
 enum class Category { appearance, library, emulation, compat, media, audio, controllers, plugins, companion, storage, system };
@@ -43,7 +43,8 @@ enum class Id { font, home_layout, ui_accent, accent, uninstalled, emulation, mu
                   merge_versions,
                   // Dostosuj wygląd → Inne: Tryb TV's CRT filter (src/ui/crt_view.hpp).
                   crt, crt_mask, crt_warp_x, crt_warp_y, crt_mask_level, crt_scanlines, crt_glow, crt_phosphor,
-                  pad_cursor, // Interfejs → Tryb TV: L3 + R3 as a mouse.
+                  eden_folder, ds4_folder, betterjoy_folder, engine_folder,
+                  ds4_auto, betterjoy_auto, pad_cursor, // Interfejs → Tryb TV: L3 + R3 as a mouse.
                   // Interfejs  Okno desktopowe: posters' marks of their store; games not installed in black and white.
                   desktop_platform_badges, desktop_gray_uninstalled,
                   // Interfejs → Panel boczny (the desktop window): Sklep, Platformy, Wydawcy i developerzy shown.
@@ -301,7 +302,10 @@ inline constexpr auto categories = std::to_array<CategoryInfo>({
     {trKey(L"Pluginy"), trKey(L"Rozszerzenia launchera i ich ustawienia.")},
     {trKey(L"Asystent"), trKey(L"Postać, model AI, głos, zdjęcia i Launchfeed.")},
     {trKey(L"Pamięć masowa"), trKey(L"Dyski, rozmiary gier, duplikaty i czyszczenie cache.")},
-    {trKey(L"System"), trKey(L"Aktualizacje, okno, język, kopia i wydajność.")}
+    {trKey(L"System"), trKey(L"Aktualizacje, okno, język, kopia i wydajność.")},
+#ifdef _WIN32
+    {trKey(L"Integracje"), trKey(L"Wskaż folder zawierający program.")},
+#endif
 });
 // Indexed like AppSettings::HintGlyphs.
 inline constexpr std::array<const wchar_t*, 4> hint_glyph_styles{trKey(L"Automatycznie"), L"Xbox", L"PlayStation", L"Nintendo"};
@@ -370,7 +374,7 @@ inline constexpr std::array<const wchar_t*, 5> screenshot_pads{L"Guide + RB", L"
 inline constexpr std::array<const wchar_t*, 2> screenshot_formats{L"PNG", L"JPEG (92%)"};
 // Indexed like AppSettings::HomeTiles.
 inline constexpr std::array<const wchar_t*, 3> home_tile_places{trKey(L"Jak w układzie"), trKey(L"Na początku rzędu"), trKey(L"Na końcu rzędu")};
-struct Choice { std::wstring label; uint32_t color = 0; bool custom = false; std::wstring key; };
+struct Choice { std::wstring label; uint32_t color = 0; bool custom = false; std::wstring key; std::wstring thumbnail; };
 
 // "Inny…" colour: hue (0..360), saturation and value (0..1) edited with three sliders.
 // focus: 0..2 the sliders, 3 the Save button.
@@ -516,6 +520,7 @@ struct PageFrame {
 
 struct State {
     int category = 0;
+    bool station_page = false;
     bool options = false;
     bool editing = false;
     int choice = 0;
@@ -665,7 +670,7 @@ struct Layout {
     static constexpr float button_height = 44, button_radius = 8, layout_height = 272;
     static constexpr float sources_height = 178, pads_height = 252, tile_gap = 16, pad_tile_width = 216, avatar_height = 330;
     float tall_height = layout_height;
-    bool import_help = false;
+    bool import_help = false, wallpaper_list = false, station_page = false;
     static float tallHeight(Control control) {
         return control == Control::sources ? sources_height : control == Control::pads ? pads_height : control == Control::avatar ? avatar_height : layout_height;
     }
@@ -709,6 +714,7 @@ struct Layout {
     // The page currently shown by `state` (plugin list, compact DRM-free game list).
     static Layout of(float width, float height, const State& state) {
         auto result = of(width, height, state.category, state.pluginList());
+        result.station_page = state.station_page;
         result.compact = state.at(Page::drm_games);
         if (state.subpage()) { result.layout_index = -1; result.talls.clear(); }
         return result;
@@ -716,6 +722,7 @@ struct Layout {
     // The same page with its section headings and tall rows taken from `rows`.
     static Layout of(float width, float height, const State& state, const std::vector<Row>& rows) {
         auto result = of(width, height, state);
+        result.wallpaper_list = state.row() >= 0 && state.row() < static_cast<int>(rows.size()) && rows[state.row()].id == Id::engine_library;
         result.import_help = state.row() >= 0 && state.row() < static_cast<int>(rows.size()) && rows[state.row()].id == Id::companion_import_folder;
         result.layout_index = -1;
         result.talls.clear();
@@ -737,8 +744,8 @@ struct Layout {
     static float middle(const Rect& r) { return (r.top + r.bottom) * 0.5f; }
     float listTop() const { return described ? described_top : plain_top; }
     float railRight() const { return std::clamp(width * 0.235f, 300.0f, 374.0f); }
-    float contentLeft() const { return railRight() + 56; }
-    float contentRight() const { return width - 64; }
+    float contentLeft() const { return station_page ? std::max(64.f,(width-1096.f)/2) : railRight() + 56; }
+    float contentRight() const { return station_page ? width-contentLeft() : width - 64; }
     // The hints start 53 units above the bottom. Keep a small gap below the last visible row.
     float listBottom() const { return height - 72; }
     Rect rail(int index) const { return {56, rail_top + index * 74, railRight() - 22, rail_top + 64 + index * 74}; }
@@ -748,7 +755,20 @@ struct Layout {
         const int count = static_cast<int>(categories.size());
         return count > 1 ? std::min(74.0f, (height - 110 - 12 - rail_top - 64) / static_cast<float>(count - 1)) : 74.0f;
     }
+    // PSfive's full-screen category list uses the existing category focus and transitions.
+    Rect stationCategory(int index) const {
+        const float step = std::min(82.f,(height-215.f)/static_cast<float>(categories.size()));
+        const float x = std::max(52.f,(width-1096.f)/2);
+        const float y = 154.f+step*index;
+        return {x,y,width-x,y+step-2};
+    }
+    int stationHit(float x, float y) const {
+        for (int i=0; i<static_cast<int>(categories.size()); ++i)
+            if (stationCategory(i).contains(x,y)) return i;
+        return -1;
+    }
     Rect categoryRail(int index) const {
+        if (station_page && index>=0) return {-500,rail_top+index*categoryStep(),-400,rail_top+index*categoryStep()+60};
         const float step = categoryStep(), pill = std::min(64.0f, step - 8);
         return {56, rail_top + index * step, railRight() - 22, rail_top + pill + index * step};
     }
@@ -916,19 +936,29 @@ struct Layout {
     }
     // A long list (the sound folder's files) shows as many choices as fit and scrolls with the
     // highlighted one (`selected`, -1 = the top).
-    int visibleChoices() const { return std::max(3, static_cast<int>((height - 200) / 54)); }
+    int columns() const { return wallpaper_list ? std::clamp(int((width-48)/158),2,7) : 1; }
+    float cell() const { return std::min({190.f,(width-60)/columns(),std::max(64.f,(height-132)/2)}); }
+    int visibleChoices() const {
+        return wallpaper_list ? columns()*std::clamp(int((height-132)/cell()),1,4)
+                              : std::max(3, static_cast<int>((height - 200) / 54));
+    }
     int firstChoice(int count, int selected) const {
         const int visible = visibleChoices();
+        if (wallpaper_list) return std::max(0,selected)/visible*visible;
         return count <= visible || selected < 0 ? 0 : std::clamp(selected - visible / 2, 0, count - visible);
     }
     Rect picker(int count) const {
-        const float h = 100.0f + std::min(count, visibleChoices()) * 54;
-        const float w = std::min(620.0f, width - 96);
+        const float h = wallpaper_list ? 96+visibleChoices()/columns()*cell() : 100.0f + std::min(count, visibleChoices()) * 54;
+        const float w = wallpaper_list ? 36+columns()*cell() : std::min(620.0f, width - 96);
         return {(width - w) * 0.5f, (height - h) * 0.5f, (width + w) * 0.5f, (height + h) * 0.5f};
     }
     Rect choice(int index, int count, int selected = -1) const {
         const auto p = picker(count);
         const int row = index - firstChoice(count, selected);
+        if (wallpaper_list) {
+            const float x=p.left+23+(row%columns())*cell(), y=p.top+81+(row/columns())*cell();
+            return {x,y,x+cell()-10,y+cell()-10};
+        }
         return {p.left + 18, p.top + 83 + row * 54, p.right - 18, p.top + 133 + row * 54};
     }
     int hitChoice(float x, float y, int count, int selected = -1) const {
