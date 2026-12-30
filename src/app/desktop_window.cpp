@@ -61,7 +61,12 @@ void Launcher::setDesktopMode(bool desktop) {
         desktop_search_focus_ = false; desktop_zone_ = 1;
         desktopRestoreGroups(); // Also after a start in Tryb TV: the groups as last left.
         buildDesktopSidebar();
-    } else quick_progress_ = menu_progress_ = friends_progress_ = category_menu_progress_ = 0;
+    } else {
+        quick_progress_ = menu_progress_ = friends_progress_ = category_menu_progress_ = 0;
+        // Desktop scans omit TV tiles. Rebuild Recent before selecting it, even on a
+        // fresh profile without any games, instead of waiting for a later rescan.
+        buildShelves();
+    }
     showCategory(desktop ? category_ : 0);
     if (!desktop) entrance_lead_ = true; // Tryb TV opens with the full entrance (after the switch to its home).
     prefetchPosters();

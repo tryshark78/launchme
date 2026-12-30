@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(launchme VERSION 0.1.0 LANGUAGES C CXX)
+project(launchme VERSION 0.1.1 LANGUAGES C CXX)
 
 if(NOT WIN32)
     # Linux (highly experimental, docs/linux-port.md): the shared core, its tests and the launcher on SDL3 + Skia.
@@ -501,6 +501,8 @@ if(BUILD_TESTING)
     companion_embedding_assets(launcher_ui_tests)
     if(MSVC)
         target_compile_options(launcher_ui_tests PRIVATE /bigobj) # Every *_ui_cases.hpp lands in one object file.
+        # The combined UI suite keeps several Launcher fixtures in the same frame.
+        target_link_options(launcher_ui_tests PRIVATE /STACK:8388608)
     endif()
     target_sources(launcher_ui_tests PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/companion.rc")
     add_dependencies(launcher_ui_tests launchme_audio launchme_uisfx)
@@ -532,6 +534,9 @@ add_test(NAME low_memory_mode COMMAND launcher_ui_tests --low-memory)
     add_test(NAME hltb_details_and_active_game_widget COMMAND launcher_ui_tests --hltb-details)
     add_test(NAME plugin_achievements_for_other_stores COMMAND launcher_ui_tests --plugin-achievements)
     add_test(NAME psfive_home_layout COMMAND launcher_ui_tests --psfive)
+    add_test(NAME psfive_tv_tiles COMMAND launcher_ui_tests --psfive)
+    set_tests_properties(psfive_tv_tiles PROPERTIES ENVIRONMENT "LAUNCHME_TEST_STORE_TILE=1")
+    add_test(NAME tv_settings_navigation COMMAND launcher_ui_tests --tv-settings)
     add_test(NAME snitch_home_layout COMMAND launcher_ui_tests --snitch)
     set_tests_properties(snitch_home_layout PROPERTIES TIMEOUT 60)
     add_test(NAME retro_home_layout COMMAND launcher_ui_tests --retro)

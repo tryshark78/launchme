@@ -247,7 +247,7 @@ int LauncherUiTest::screenshots(HWND window) {
     app.screenshots_.ui.viewer_focus = -1;
     app.captureScreenshot(true);
     if (!waitUntil([&] { return !app.screenshots_.ui.capturing && app.screenshots_.ui.all.size() == 2; })) return 8818;
-    if (app.screenshots_.ui.entryAt(0)->game_name != L"Launchme") return 8819;
+    if (app.screenshots_.ui.entryAt(0)->game_name != L"GAME STATION") return 8819;
 
     // 8. Close TV gallery, switch to Desktop mode, open via sidebar, capture grid + dropdown PNGs.
     app.screenshotsBack();

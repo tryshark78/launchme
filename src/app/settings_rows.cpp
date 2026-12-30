@@ -2,6 +2,7 @@
 // Settings 2.0: every category is split into titled sections (Row::section on a section's first row).
 #include "launcher.hpp"
 #include "integration_folders.hpp"
+#include "settings_topics.hpp"
 #include "../platform/etw_access.hpp"
 #include "../platform/flac.hpp"
 #include "../platform/music_themes.hpp"
@@ -167,6 +168,46 @@ void Launcher::buildSettingsRows() {
         row.page = target;
         row.key = std::to_string(static_cast<int>(target));
         add(std::move(row));
+    };
+    // Same controls and storage from both Sound and Media. The desktop keeps its original list.
+    const auto gameMusicRows = [&] {
+        add({Id::game_music, Control::toggle, tr(L"Muzyka z gier w tle"),
+            tr(L"Odtwarza motyw muzyczny zaznaczonej gry zamiast muzyki GAME STATION (YouTube / iTunes, pobierany raz). Działa również z wyciszonymi filmami i zwiastunami; gdy film ma dźwięk, muzyka pauzuje."),
+            {}, settings_.game_music});
+        if (settings_.game_music) {
+            add({Id::game_music_volume, Control::slider, tr(L"Głośność muzyki z gier"),
+                tr(L"Poziom głośności muzyki odtwarzanej przy zaznaczonej grze."),
+                percent(settings_.game_music_volume), false, settings_.game_music_volume});
+            add({Id::game_music_normalize, Control::toggle, tr(L"Wyrównaj głośność muzyki z gier"),
+                tr(L"Każdy utwór gra podobnie głośno: ciche podgłaśnia, głośne ścisza (do 12 dB)."), {}, settings_.game_music_normalize});
+            {
+                const uint64_t used_bytes = game_music::cacheBytes(game_music::musicFolder(userConfigDirectory()));
+                std::wstring desc = tr(L"Limit cache pobranych utworów. Najdawniej odtwarzane znikają pierwsze.");
+                if (used_bytes > 0) {
+                    const uint64_t used_mb = std::max<uint64_t>(1, (used_bytes + 512 * 1024) / (1024 * 1024));
+                    desc += L" · " + std::wstring(tr(L"Zajęte")) + L": " + std::to_wstring(used_mb) + tr(L" MB");
+                }
+                Row music_space{Id::game_music_space, Control::choice, tr(L"Miejsce na muzykę z gier"), std::move(desc)};
+                for (const int megabytes : game_music_spaces)
+                    music_space.choices.push_back({megabytes >= 1000 ? std::to_wstring(megabytes / 1000) + tr(L" GB") : std::to_wstring(megabytes) + tr(L" MB")});
+                music_space.choice = std::clamp(
+                    static_cast<int>(std::find(game_music_spaces.begin(), game_music_spaces.end(), settings_.game_music_space_mb) - game_music_spaces.begin()),
+                    0, static_cast<int>(game_music_spaces.size()) - 1);
+                music_space.value = music_space.choices[music_space.choice].label;
+                add(std::move(music_space));
+            }
+            const auto ytdlp = gameMusicYtDlpProgram();
+            Row ytdlp_row{Id::game_music_ytdlp, Control::action, L"yt-dlp (YouTube)",
+                ytdlp.empty() ? std::wstring(tr(L"Pełne utwory z YouTube (pobierane z GitHuba). Bez niego działa fallback iTunes (30 s)."))
+                              : tr(L"Zainstalowany: ") + ytdlp.wstring(),
+                ytdlp_busy_ ? tr(L"Pobieranie…") : ytdlp.empty() ? tr(L"Pobierz") : tr(L"Aktualizuj")};
+            ytdlp_row.locked = ytdlp_busy_;
+            add(std::move(ytdlp_row));
+        }
+        add({Id::game_music_clear, Control::action,
+             i18n::language()==i18n::Language::ru ? L"Очистить кэш музыки игр" : L"Clear game music cache",
+             i18n::language()==i18n::Language::ru ? L"Удалить автоматически загруженные треки. Свои файлы и выбранная музыка останутся." :
+                 L"Remove automatic downloads. Keep personal files and selected tracks."});
     };
     const auto gridOptions = [&](const std::string& kind) {
         library_view::Options options;
@@ -538,6 +579,16 @@ void Launcher::buildSettingsRows() {
             language.value = language.choices[static_cast<size_t>(language.choice)].label;
             add(std::move(language));
         }
+        const auto pcGamingWikiRows = [&] {
+            section(L"PCGamingWiki");
+            add({Id::pcgw_enabled, Control::toggle, tr(L"PCGamingWiki (dane techniczne)"),
+                tr(L"Pobiera w tle fakty techniczne gry (HDR, Ultrawide, wysoki FPS, obsługa pada) i zapisuje w cache na 14 dni."),
+                {}, settings_.pcgw_enabled});
+            add({Id::pcgw_badges, Control::toggle, tr(L"Plakietki PCGamingWiki i Anti-Cheat"),
+                tr(L"Pokazuje chipy techniczne i status Anti-Cheat w sekcji Informacje na stronie gry."),
+                {}, settings_.pcgw_badges});
+        };
+        if (!desktop_mode_) pcGamingWikiRows();
         section(tr(L"Okładki"));
         add({Id::bulk_covers, Control::action, tr(L"Pobierz brakujące okładki"),
             tr(L"Kwadratowe, pionowe i poziome. Tylko brakujące."), tr(L"Otwórz")});
@@ -555,59 +606,21 @@ void Launcher::buildSettingsRows() {
         section(tr(L"Filmy w tle"));
         add({Id::game_videos, Control::toggle, tr(L"Autoodtwarzanie filmów z emulatorów"),
             tr(L"Film z ES-DE lub ScreenScraper zastępuje tło zaznaczonej gry."), {}, settings_.game_videos});
+        const auto videoOptions = [&] {
+            pageRow(Page::videos, tr(L"Opcje filmów"),
+                    settings_.steam_trailers ? std::wstring(tr(L"Opóźnienie, miejsce na zwiastuny i folder filmów.")) : std::wstring(tr(L"Opóźnienie i folder filmów.")),
+                    std::to_wstring(video_delays[delay_index]) + tr(L" s"));
+        };
+        if (!desktop_mode_) videoOptions();
         add({Id::steam_trailers, Control::toggle, tr(L"Zwiastuny gier Steam i Nintendo"),
             tr(L"Krótkie zwiastuny ze sklepu zamiast statycznego tła, pobierane raz."), {}, settings_.steam_trailers});
-        add({Id::game_music, Control::toggle, tr(L"Muzyka z gier w tle"),
-            tr(L"Odtwarza motyw muzyczny zaznaczonej gry zamiast muzyki GAME STATION (YouTube / iTunes, pobierany raz). Działa również z wyciszonymi filmami i zwiastunami; gdy film ma dźwięk, muzyka pauzuje."),
-            {}, settings_.game_music});
-        if (settings_.game_music) {
-            add({Id::game_music_volume, Control::slider, tr(L"Głośność muzyki z gier"),
-                tr(L"Poziom głośności muzyki odtwarzanej przy zaznaczonej grze."),
-                percent(settings_.game_music_volume), false, settings_.game_music_volume});
-            add({Id::game_music_normalize, Control::toggle, tr(L"Wyrównaj głośność muzyki z gier"),
-                tr(L"Każdy utwór gra podobnie głośno: ciche podgłaśnia, głośne ścisza (do 12 dB)."), {}, settings_.game_music_normalize});
-            {
-                const uint64_t used_bytes = game_music::cacheBytes(game_music::musicFolder(userConfigDirectory()));
-                std::wstring desc = tr(L"Limit cache pobranych utworów. Najdawniej odtwarzane znikają pierwsze.");
-                if (used_bytes > 0) {
-                    const uint64_t used_mb = std::max<uint64_t>(1, (used_bytes + 512 * 1024) / (1024 * 1024));
-                    desc += L" · " + std::wstring(tr(L"Zajęte")) + L": " + std::to_wstring(used_mb) + tr(L" MB");
-                }
-                Row music_space{Id::game_music_space, Control::choice, tr(L"Miejsce na muzykę z gier"), std::move(desc)};
-                for (const int megabytes : game_music_spaces)
-                    music_space.choices.push_back({megabytes >= 1000 ? std::to_wstring(megabytes / 1000) + tr(L" GB") : std::to_wstring(megabytes) + tr(L" MB")});
-                music_space.choice = std::clamp(
-                    static_cast<int>(std::find(game_music_spaces.begin(), game_music_spaces.end(), settings_.game_music_space_mb) - game_music_spaces.begin()),
-                    0, static_cast<int>(game_music_spaces.size()) - 1);
-                music_space.value = music_space.choices[music_space.choice].label;
-                add(std::move(music_space));
-            }
-            const auto ytdlp = gameMusicYtDlpProgram();
-            Row ytdlp_row{Id::game_music_ytdlp, Control::action, L"yt-dlp (YouTube)",
-                ytdlp.empty() ? std::wstring(tr(L"Pełne utwory z YouTube (pobierane z GitHuba). Bez niego działa fallback iTunes (30 s)."))
-                              : tr(L"Zainstalowany: ") + ytdlp.wstring(),
-                ytdlp_busy_ ? tr(L"Pobieranie…") : ytdlp.empty() ? tr(L"Pobierz") : tr(L"Aktualizuj")};
-            ytdlp_row.locked = ytdlp_busy_;
-            add(std::move(ytdlp_row));
-        }
-        add({Id::game_music_clear, Control::action,
-             i18n::language()==i18n::Language::ru ? L"Очистить кэш музыки игр" : L"Clear game music cache",
-             i18n::language()==i18n::Language::ru ? L"Удалить автоматически загруженные треки. Свои файлы и выбранная музыка останутся." :
-                 L"Remove automatic downloads. Keep personal files and selected tracks."});
-        pageRow(Page::videos, tr(L"Opcje filmów"),
-                settings_.steam_trailers ? std::wstring(tr(L"Opóźnienie, miejsce na zwiastuny i folder filmów.")) : std::wstring(tr(L"Opóźnienie i folder filmów.")),
-                std::to_wstring(video_delays[delay_index]) + tr(L" s"));
+        gameMusicRows();
+        if (desktop_mode_) videoOptions();
         section(tr(L"Zrzuty ekranu"));
         pageRow(Page::screenshots, tr(L"Zrzuty ekranu"),
                 tr(L"Folder zapisu, format, skróty klawiatury i pada oraz kafel / dolny pasek w trybie TV."),
                 screenshotKeyLabel());
-        section(L"PCGamingWiki");
-        add({Id::pcgw_enabled, Control::toggle, tr(L"PCGamingWiki (dane techniczne)"),
-            tr(L"Pobiera w tle fakty techniczne gry (HDR, Ultrawide, wysoki FPS, obsługa pada) i zapisuje w cache na 14 dni."),
-            {}, settings_.pcgw_enabled});
-        add({Id::pcgw_badges, Control::toggle, tr(L"Plakietki PCGamingWiki i Anti-Cheat"),
-            tr(L"Pokazuje chipy techniczne i status Anti-Cheat w sekcji Informacje na stronie gry."),
-            {}, settings_.pcgw_badges});
+        if (desktop_mode_) pcGamingWikiRows();
         // Names and artwork of emulated games: Biblioteka → Emulacja (emulation_settings.cpp).
         break;
     }
@@ -728,6 +741,10 @@ void Launcher::buildSettingsRows() {
             settings_.sound_folder.empty() ? std::wstring(tr(L"Pliki .mp3, .flac, .wav do motywu muzycznego i dźwięku startu.")) :
                                              settings_.sound_folder.wstring() + L" · " + std::to_wstring(sound_files_.size()) + tr(L" plików"),
             tr(L"Wybierz")});
+        if (!desktop_mode_) {
+            section(tr(L"Muzyka gier"));
+            gameMusicRows();
+        }
         section(tr(L"Odtwarzacz soundtracków"));
         add({Id::music_player_volume, Control::slider, tr(L"Głośność odtwarzacza soundtracków"),
             tr(L"Niezależna głośność wbudowanego odtwarzacza muzyki (YouTube i Steam OST)."),
@@ -1110,6 +1127,7 @@ void Launcher::buildSettingsRows() {
         break;
     }
     }
+    if (!desktop_mode_) organizeTvSettings(settings_state_, settings_rows_);
     // A page closed while its rows were built (its plugin or its last game went away): the parent's
     // rows are here, focused on the row the page was opened from.
     if (settings_state_.reopen) {

@@ -452,11 +452,13 @@ bool Launcher::hoverButton(float mouse_x, float mouse_y) const {
     }
     if (settingsOpen() && !friends_open_) {
         const auto layout = settings_ui::Layout::of(view.width, view.height, settings_state_, settings_rows_);
-        if (editingSecret()) return layout.secretSave().contains(x, y) || layout.secretCancel().contains(x, y) ||
+        if (editingSecret() && !settings_state_.at(settings_ui::Page::settings_search))
+            return layout.secretSave().contains(x, y) || layout.secretCancel().contains(x, y) ||
                                     (layout.import_help && layout.secretBrowse().contains(x, y));
         if (settings_state_.editing && !settings_rows_.empty() && settings_rows_[settings_state_.row()].picker())
             return layout.hitChoice(x, y, static_cast<int>(settings_rows_[settings_state_.row()].pickList(settings_state_.tile).size()), settings_state_.choice) >= 0;
-        if (!desktop_mode_ && settings_.home_layout == AppSettings::HomeLayout::psfive && !settings_state_.options &&
+        if (!settings_state_.editing && !settings_state_.at(settings_ui::Page::settings_search) && layout.searchButton().contains(x,y)) return true;
+        if (!desktop_mode_ && layout.station_page && !settings_state_.options &&
             !settings_state_.subpage() && !settings_state_.pageBackFocused())
             return layout.stationHit(x,y)>=0 || layout.backButton().contains(x,y);
         return layout.hitRail(x, y) >= 0 || layout.backButton().contains(x, y) || (settings_state_.subpage() && layout.pageBack().contains(x, y)) ||
@@ -807,9 +809,13 @@ void Launcher::mouseMove(float mouse_x, float mouse_y) {
     if (!settings_dragging_) {
         const auto layout = Layout::of(view.width, view.height, settings_state_, settings_rows_);
         const float x = mouse_x / view.scale, y = mouse_y / view.scale;
-        const bool modal_edit = settings_state_.editing &&
+        const bool modal_edit = settings_state_.editing && !layout.inline_search &&
             (settings_rows_.empty() || !Layout::hasDangerBadge(settings_rows_[settings_state_.row()]));
-        const int row = modal_edit || customEditorOpen() || friends_open_ ? -1 : layout.hitRow(x, y, static_cast<int>(settings_rows_.size()), settings_state_.offset());
+        const bool blocked = modal_edit || customEditorOpen() || friends_open_;
+        const bool index = layout.station_page && !settings_state_.options && !settings_state_.subpage();
+        const int category = !blocked && index ? layout.stationHit(x,y) : -1;
+        const bool search = !blocked && !layout.inline_search && layout.searchButton().contains(x,y);
+        const int row = blocked || index ? -1 : layout.hitRow(x, y, static_cast<int>(settings_rows_.size()), settings_state_.offset());
         int option = -1;
         if (settingsPicking() && layout.wallpaper_list) {
             const int count = static_cast<int>(settings_rows_[settings_state_.row()].choices.size());
@@ -823,7 +829,10 @@ void Launcher::mouseMove(float mouse_x, float mouse_y) {
         }
         const int badge = row >= 0 && !settings_rows_[row].reset.empty() && !settings_rows_[row].badge.empty() &&
                           layout.badge(row, settings_state_.offset(), settings_rows_[row]).contains(x, y) ? row : -1;
-        if (settings_hover_row_ != row || settings_preview_.option != option || settings_hover_badge_ != badge) {
+        if (settings_hover_row_ != row || settings_preview_.option != option || settings_hover_badge_ != badge ||
+            settings_state_.hover_category != category || settings_state_.hover_search != search) {
+            settings_state_.hover_category = category;
+            settings_state_.hover_search = search;
             settings_hover_row_ = row; settings_hover_badge_ = badge; settings_preview_.focus(option, GetTickCount64());
             InvalidateRect(hwnd_, nullptr, FALSE);
         }
@@ -868,7 +877,10 @@ void Launcher::mouseLeave() {
         InvalidateRect(hwnd_, nullptr, FALSE);
     }
     if (tour_.open) tourHover(-1e6f, -1e6f);
-    if (settings_hover_row_ < 0 && settings_preview_.option < 0) return;
+    if (settings_hover_row_ < 0 && settings_preview_.option < 0 && settings_state_.hover_category < 0 &&
+        !settings_state_.hover_search) return;
+    settings_state_.hover_category = -1;
+    settings_state_.hover_search = false;
     settings_hover_row_ = settings_hover_badge_ = -1; settings_preview_.focus(-1, GetTickCount64());
     InvalidateRect(hwnd_, nullptr, FALSE);
 }

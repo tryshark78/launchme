@@ -2,6 +2,7 @@
 
 One file per release, newest first. Downloads are on the [Releases](../../../releases) page.
 
+- [0.1.1 — GAME STATION](gs-0.1.1.md)
 - [0.1.0 — GAME STATION](0.1.0.md)
 
 ### Previous release series

@@ -682,7 +682,13 @@ void Launcher::controllerInput(const PadReading& state) {
         controller_direction_ = direction; controller_buttons_ = buttons; return;
     }
     // Y: the focused game's menu on every screen (as a held A); the library bar is above the first row. In Settings: the search.
-    if (pressed(XINPUT_GAMEPAD_Y)) { noteUserInput(); if (settingsOpen()) openSettingsSearch(); else openContextMenu(); }
+    if (pressed(XINPUT_GAMEPAD_Y)) {
+        noteUserInput();
+        if (settingsOpen()) {
+            openSettingsSearch();
+            if (!keyboard_.open && settings_state_.at(settings_ui::Page::settings_search) && editingSecret()) openKeyboard();
+        } else openContextMenu();
+    }
     // The drawers, the quick bar and the category menu keep LB/RB as Left/Right on the other layouts.
     const bool home_shoulders = ((metroActive() || psfiveActive() || weeActive()) && !menu_open_) ||
         (homeShoulderCategories() && !menu_open_ && !friends_open_ && !quick_open_ && !category_menu_open_);

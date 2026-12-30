@@ -114,7 +114,29 @@ void Launcher::settingsShoulder(int amount) {
     if (settings_state_.at(Page::home_rows)) { settingsReorder(amount); return; }
     if (!settings_state_.options || settings_rows_.empty()) return;
     const auto& row = settings_rows_[settings_state_.row()];
-    if (row.control != Control::sources || row.tiles.empty()) return;
+    if (row.control != Control::sources || row.tiles.empty() ||
+        row.tiles[std::clamp(settings_state_.tile, 0, static_cast<int>(row.tiles.size()) - 1)].level < 0) {
+        if (desktop_mode_) return;
+        // Headings are labels, never focus targets. Jump to the first real row of a group.
+        std::vector<int> starts{0};
+        const int count = static_cast<int>(settings_rows_.size());
+        for (int i = 1; i < count; ++i)
+            if (!settings_rows_[i].section.empty()) starts.push_back(i);
+        if (starts.size() > 1 && !settings_state_.at(Page::settings_search)) {
+            const int current = settings_state_.row();
+            const auto group = std::upper_bound(starts.begin(), starts.end(), current) - starts.begin() - 1;
+            const int n = static_cast<int>(starts.size());
+            const int target = starts[(group + n + (amount < 0 ? -1 : 1)) % n];
+            settingsMove(target - current);
+            const auto view = renderer_.viewport();
+            const auto layout = Layout::of(view.width, view.height, settings_state_, settings_rows_);
+            const int index = settings_state_.row();
+            settings_state_.scroll[settings_state_.category] = std::clamp(
+                layout.rowOffset(index) - (layout.sectionStart(index) ? Layout::section_gap : 0.f),
+                0.f, layout.maxScroll(static_cast<int>(settings_rows_.size())));
+        } else if (count > 6) settingsMove(amount < 0 ? -5 : 5);
+        return;
+    }
     // The focused source tile's volume in 5% steps, like the Dźwięk panel's slider.
     const bool input = row.tiles[std::clamp(settings_state_.tile, 0, static_cast<int>(row.tiles.size()) - 1)].input;
     auto& channel = settings_devices_.audio[input];

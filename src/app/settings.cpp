@@ -17,6 +17,8 @@ using namespace settings_ui;
 
 void Launcher::settingsPreviewFocus() {
     settings_hover_row_ = -1;
+    settings_state_.hover_category = -1;
+    settings_state_.hover_search = false;
     const bool layout = settingsOpen() && settings_state_.options && !settings_state_.editing &&
         !settings_rows_.empty() && settings_rows_[settings_state_.row()].control == Control::layout;
     settings_preview_.focus(layout ? settings_rows_[settings_state_.row()].choice : -1, GetTickCount64());
@@ -43,6 +45,7 @@ void Launcher::openSettings() {
     settings_page_exits_ = false;
     platforms_all_ = false; // Biblioteka: "Więcej platform" starts closed.
     settings_state_.closeAll();
+    settings_state_.search_from_index = false;
     settings_search_query_.clear();
     desktop_settings_search_focus_ = false;
     desktop_settings_search_caret_ = 0;
@@ -87,7 +90,13 @@ void Launcher::openSettingsPage(Page page, std::string key, int value) {
 
 void Launcher::closeSettingsPage() {
     settings_confirm_id_.reset(); settings_confirm_key_.clear();
+    const bool searching_settings = settings_state_.at(Page::settings_search);
     settings_state_.close();
+    if (searching_settings) {
+        settings_search_query_.clear();
+        if (settings_state_.search_from_index) settings_state_.options = false;
+        settings_state_.search_from_index = false;
+    }
     settings_motion_.valid = false;
     buildSettingsRows(); settingsPreviewFocus();
     InvalidateRect(hwnd_, nullptr, FALSE);
@@ -144,6 +153,7 @@ void Launcher::settingsMove(int amount) {
         // Inline settings search: Down moves straight from the field onto the first live result.
         if (settings_rows_[settings_state_.row()].id == Id::settings_search && amount > 0 && settings_rows_.size() > 1) {
             settings_state_.editing = false;
+            clearSecretInput();
         } else return;
     }
     if (!drm_confirm_.empty()) { drm_confirm_.clear(); buildSettingsRows(); } // Moving away cancels "Potwierdź".
@@ -314,7 +324,7 @@ void Launcher::settingsAdjust(int amount) {
     if (color_editor_.open) { colorEditorAdjust(amount); return; }
     if (editingSecret()) {
         // On keyboard in a plain text field, Left/Right move the text caret instead of flipping Cancel/Save.
-        if (!pad_input_ && settings_rows_[settings_state_.row()].control == Control::text) {
+        if ((!pad_input_ || settings_state_.at(Page::settings_search)) && settings_rows_[settings_state_.row()].control == Control::text) {
             settings_secret_selected_ = false;
             settings_secret_caret_ = std::min(settings_secret_caret_, settings_secret_input_.size());
             if (amount < 0 && settings_secret_caret_ > 0) --settings_secret_caret_;
@@ -336,6 +346,17 @@ void Launcher::settingsAdjust(int amount) {
         if (cancel == settings_secret_cancel_) { navigationBoundary(); return; }
         settings_secret_cancel_ = cancel; audio_.navigate(); InvalidateRect(hwnd_, nullptr, FALSE);
         return;
+    }
+    // On the single-column TV layout there is no rail behind a nested page.
+    // Left must not leave the focus on an invisible category.
+    if (!desktop_mode_ && amount < 0 && settings_state_.subpage() && !settings_state_.editing) {
+        const auto view = renderer_.viewport();
+        const auto control = settings_rows_.empty() ? Control::action : settings_rows_[settings_state_.row()].control;
+        if (Layout::of(view.width, view.height, settings_state_).station_page &&
+            (!settings_state_.options || (!tiled(control) && control != Control::layout && control != Control::avatar))) {
+            back();
+            return;
+        }
     }
     if (!settings_state_.options) {
         if (settings_state_.pageBackFocused()) {
@@ -443,13 +464,14 @@ void Launcher::settingsActivate() {
         settings_confirm_key_.clear();
     }
     if (row.id == Id::settings_search) { // Search in Settings: A types, A again goes down to the first result.
-        settingsTextRow(settings_search_query_, [this](const std::wstring& value) {
-            settings_search_query_ = value;
-            return true;
-        }, false);
         if (!settings_state_.editing) {
-            buildSettingsRows();
+            settingsTextRow(settings_search_query_, [](const std::wstring&) { return true; }, false);
+            if (pad_input_) openKeyboard();
+        } else {
+            settings_state_.editing = false;
+            clearSecretInput();
             if (settings_rows_.size() > 1 && settings_rows_[1].id == Id::settings_hit) { settings_state_.selected[settings_state_.category] = 1; ensureSettingVisible(); }
+            InvalidateRect(hwnd_, nullptr, FALSE);
         }
         return;
     }
@@ -829,6 +851,13 @@ void Launcher::settingsClick(float x, float y) {
     const auto view = renderer_.viewport();
     const auto layout = Layout::of(view.width, view.height, settings_state_, settings_rows_);
     if (color_editor_.open) { colorEditorClick(x, y); return; }
+    if (editingSecret() && settings_state_.at(Page::settings_search)) {
+        const int hit = layout.hitRow(x, y, static_cast<int>(settings_rows_.size()), settings_state_.offset());
+        if (hit == 0) return;
+        if (hit < 0 && !layout.pageBack().contains(x,y) && !layout.backButton().contains(x,y) && layout.hitRail(x,y)<0) return;
+        settings_state_.editing = false;
+        clearSecretInput();
+    }
     if (editingSecret()) {
         if (layout.import_help && layout.secretBrowse().contains(x, y)) browseCompanionImport();
         else if (layout.secretSave().contains(x, y)) { settings_secret_cancel_ = settings_secret_browse_ = false; settingsActivate(); }
@@ -842,6 +871,10 @@ void Launcher::settingsClick(float x, float y) {
         else if (!layout.picker(count).contains(x, y)) back();
         return;
     }
+    if (!settings_state_.editing && !settings_state_.at(Page::settings_search) && layout.searchButton().contains(x, y)) {
+        openSettingsSearch();
+        return;
+    }
     if (settings_state_.subpage() && layout.pageBack().contains(x, y)) { back(); return; }
     if (layout.station_page && layout.backButton().contains(x,y)) { back(); return; }
     if (layout.backButton().contains(x, y)) {
@@ -850,7 +883,7 @@ void Launcher::settingsClick(float x, float y) {
         return;
     }
     if (settings_save_failed_ && layout.saveStatus().contains(x, y)) { saveSettings(); return; }
-    if (!desktop_mode_ && settings_.home_layout == AppSettings::HomeLayout::psfive && !settings_state_.options &&
+    if (!desktop_mode_ && layout.station_page && !settings_state_.options &&
         !settings_state_.subpage() && !settings_state_.pageBackFocused()) {
         const int chosen = layout.stationHit(x,y);
         if (chosen >= 0) {
@@ -979,7 +1012,7 @@ void Launcher::settingsWheel(float mouse_x, int amount) {
     const auto view = renderer_.viewport();
     if (!settings_state_.editing) {
         settings_state_.page_back_focused = false;
-        if (!settings_state_.station_page)
+        if (!Layout::of(view.width, view.height, settings_state_).station_page)
             settings_state_.options = mouse_x / view.scale > Layout{view.width, view.height}.railRight() && !settings_rows_.empty();
     }
     settingsMove(amount);

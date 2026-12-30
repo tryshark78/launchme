@@ -13,6 +13,30 @@
 using namespace settings_ui;
 
 namespace {
+// Common terms a player might type, including alternate spellings and pad names.
+std::wstring_view settingsKeywords(Id id) {
+    switch (id) {
+    case Id::engine_library: return L"wallpaper engine обои фон выбрать картинка живые обои валпейпер";
+    case Id::wallpaper_volume: return L"громкость обоев звук фона";
+    case Id::wallpaper_speed: return L"скорость обоев";
+    case Id::ui_volume: return L"громкость sfx звук кнопок эффекты меню";
+    case Id::music: return L"громкость музыка меню фон";
+    case Id::game_music_clear: return L"кеш кэш музыка игр очистка очистить удалить треки cache";
+    case Id::game_music: return L"музыка игр тема игры при выборе саундтрек";
+    case Id::ui_pack_import: return L"звуковой пак звуки импорт sound pack";
+    case Id::home_layout: return L"тема ps5 psfive оформление дизайн";
+    case Id::controller_pads: return L"контроллер джойстик геймпад подключить bluetooth";
+    case Id::guide_overlay: return L"guide home домой кнопка оверлей";
+    case Id::ds4_auto: return L"ds4 windows дуалшок dualshock dualsense геймпад";
+    case Id::betterjoy_auto: return L"better joy nintendo switch геймпад";
+    case Id::eden_folder: return L"nintendo switch эмулятор эден путь папка";
+    case Id::update: return L"обновление версия проверить github";
+    case Id::companion_provider: return L"deepseek gemini ollama claude grok ии";
+    case Id::fps_limiter: return L"ограничение кадров фпс fps";
+    default: return {};
+    }
+}
+
 // Rows that are content, not settings: games, folders, collections and the like would drown the real ones.
 bool content(Id id) {
     switch (id) {
@@ -38,6 +62,10 @@ void Launcher::buildSettingsSearchIndex() {
         for (size_t i = 0; i < rows.size(); ++i) {
             const Row& row = rows[i];
             if (!row.section.empty()) section = row.section;
+            // TV offers the same music controls in Media and Audio. Show one result per control.
+            if (!desktop_mode_ && category == static_cast<int>(settings_ui::Category::media) && path.empty() &&
+                (row.id == Id::game_music || row.id == Id::game_music_volume || row.id == Id::game_music_normalize ||
+                 row.id == Id::game_music_space || row.id == Id::game_music_ytdlp || row.id == Id::game_music_clear)) continue;
             // The home screen's own rows (Wydawcy, Emulacja…) are found by name; the collections are content.
             const bool fixed_row = row.id == Id::home_row && !homeRowCollection(row.key);
             if (row.title.empty() || (content(row.id) && !fixed_row)) continue;
@@ -46,7 +74,7 @@ void Launcher::buildSettingsSearchIndex() {
                 SettingsHit hit;
                 hit.category = category; hit.path = path; hit.id = row.id; hit.key = row.key; hit.plugin_setting = row.plugin_setting;
                 hit.title = row.title; hit.description = row.description;
-                hit.where = section.empty() ? where : where + L" › " + section;
+                hit.where = section.empty() || section == where ? where : where + L" › " + section;
                 hit.value = row.control == Control::toggle ? row.checked ? std::wstring(tr(L"Włączone")) : std::wstring(tr(L"Wyłączone")) : row.value;
                 settings_hits_.push_back(std::move(hit));
             }
@@ -73,19 +101,21 @@ void Launcher::buildSettingsSearchIndex() {
     {
         const int appearance = static_cast<int>(settings_ui::Category::appearance);
         const std::wstring base_where = std::wstring(tr(categories[static_cast<size_t>(appearance)].title)) + L" › " + tr(L"Dostosuj wygląd");
-        const struct { const wchar_t* title; const wchar_t* desc; const wchar_t* tab; } studio_entries[] = {
-            {L"Tapeta i tło", L"Tapeta, przyciemnienie, siatka na tle, efekt szkła, Wallpaper Engine", L"Tapeta"},
-            {L"Efekt szkła i obramowania paneli", L"Przezroczystość szkła, ramki okien dialogowych i kart", L"Tapeta"},
-            {L"Kafelki i kształt okładek", L"Rozmiar kafli, kształt narożników, poświata okładek, poświata z okładki, odstęp focusu, pojawianie się kafli", L"Kafelki"},
-            {L"Kolory akcentu i przycisków", L"Kolor akcentu interfejsu, kolor przycisków, styl podpowiedzi przycisków", L"Kolory"},
-            {L"Czcionka interfejsu", L"Wybór kroju czcionki trybu TV", L"Czcionki"},
-            {L"Wideo startowe i animacja uruchomienia", L"Film przy starcie, animacja otwierania gry i wyjścia", L"Rozruch"},
-            {L"Widoki bibliotek i opcje układu TV", L"Mist, XMB, Flix, Metro, PSFive, Snitch, pasek kategorii", L"Układ"},
+        using Tab = theme_ui::Tab;
+        const struct { const wchar_t* title; const wchar_t* desc; const wchar_t* tab; Tab target; } studio_entries[] = {
+            {L"Tapeta i tło", L"Tapeta, przyciemnienie, siatka na tle, efekt szkła, Wallpaper Engine", L"Tapeta", Tab::wallpaper},
+            {L"Efekt szkła i obramowania paneli", L"Przezroczystość szkła, ramki okien dialogowych i kart", L"Tapeta", Tab::wallpaper},
+            {L"Kafelki i kształt okładek", L"Rozmiar kafli, kształt narożników, poświata okładek, poświata z okładki, odstęp focusu, pojawianie się kafli", L"Kafelki", Tab::tiles},
+            {L"Kolory akcentu i przycisków", L"Kolor akcentu interfejsu, kolor przycisków, styl podpowiedzi przycisków", L"Kolory", Tab::colors},
+            {L"Czcionka interfejsu", L"Wybór kroju czcionki trybu TV", L"Czcionki", Tab::fonts},
+            {L"Wideo startowe i animacja uruchomienia", L"Film przy starcie, animacja otwierania gry i wyjścia", L"Rozruch", Tab::startup},
+            {L"Widoki bibliotek i opcje układu TV", L"Mist, XMB, Flix, Metro, PSFive, Snitch, pasek kategorii", L"Układ", Tab::layout},
         };
         for (const auto& entry : studio_entries) {
             SettingsHit hit;
             hit.category = appearance;
             hit.id = Id::theme_studio;
+            hit.studio_tab = entry.target;
             hit.title = tr(entry.title);
             hit.description = tr(entry.desc);
             hit.where = base_where + L" › " + tr(entry.tab);
@@ -151,18 +181,27 @@ void Launcher::openSettingsSearch() {
         desktopSettingsSearchFocus(true);
         return;
     }
-    if (settings_state_.at(Page::settings_search)) return;
+    if (settings_state_.at(Page::settings_search)) {
+        settings_state_.enter(static_cast<int>(settings_rows_.size()));
+        if (settings_state_.row()) settingsMove(-settings_state_.row());
+        settingsActivate();
+        return;
+    }
+    settings_state_.search_from_index = !settings_state_.options && !settings_state_.subpage();
     settings_search_query_.clear();
     buildSettingsSearchIndex();
     openSettingsPage(Page::settings_search);
-    settingsActivate(); // Straight into the field: type.
+    // Let the pad browse shortcuts immediately. A or a second Y opens the keyboard.
+    if (!pad_input_) settingsActivate();
 }
 
 // Every typed word in the hit's title, description or place; 0 = no, 2 = all of them in the title, 1 = elsewhere.
 int Launcher::settingsHitMatch(const SettingsHit& hit, const std::vector<std::wstring>& words) {
     if (words.empty()) return 0;
     const auto title = unicode_text::lower(hit.title);
-    const auto rest = title + L' ' + unicode_text::lower(hit.description) + L' ' + unicode_text::lower(hit.where);
+    auto rest = title + L' ' + unicode_text::lower(hit.description) + L' ' + unicode_text::lower(hit.where);
+    rest += L' ';
+    rest += settingsKeywords(hit.id);
     const auto all = [&](const std::wstring& text) {
         return std::all_of(words.begin(), words.end(), [&](const std::wstring& word) { return text.find(word) != std::wstring::npos; });
     };
@@ -186,10 +225,17 @@ std::vector<std::wstring> Launcher::settingsSearchWords(const std::wstring& quer
 void Launcher::settingsSearchRows(const std::function<void(Row)>& add, bool include_field) {
     if (include_field) add({Id::settings_search, Control::text, tr(L"Szukaj w ustawieniach"), {}, settings_search_query_});
     const auto words = settingsSearchWords(settings_search_query_);
-    if (words.empty()) return;
     struct Scored { size_t index; int rank; };
     std::vector<Scored> found;
-    for (size_t i = 0; i < settings_hits_.size(); ++i)
+    if (words.empty()) {
+        if (!include_field) return;
+        for (const auto id : {Id::engine_library, Id::home_layout, Id::ui_volume, Id::game_music,
+                              Id::controller_pads, Id::game_music_clear, Id::update}) {
+            const auto it = std::find_if(settings_hits_.begin(), settings_hits_.end(),
+                                         [id](const auto& hit) { return hit.id == id; });
+            if (it != settings_hits_.end()) found.push_back({static_cast<size_t>(it-settings_hits_.begin()), 0});
+        }
+    } else for (size_t i = 0; i < settings_hits_.size(); ++i)
         if (const int match = settingsHitMatch(settings_hits_[i], words)) found.push_back({i, match == 2 ? 0 : 1});
     std::stable_sort(found.begin(), found.end(), [](const Scored& a, const Scored& b) { return a.rank < b.rank; });
     if (found.empty()) {
@@ -203,8 +249,9 @@ void Launcher::settingsSearchRows(const std::function<void(Row)>& add, bool incl
     for (const auto& item : found) {
         const auto& hit = settings_hits_[item.index];
         Row row{Id::settings_hit, Control::action, hit.title, hit.where, hit.value};
+        if (include_field && hit.id == Id::update) row.title = tr(L"Aktualizacje");
         row.key = std::to_string(item.index);
-        if (first && include_field) { row.section = tr(L"Wyniki"); first = false; }
+        if (first && include_field) { row.section = words.empty() ? tr(L"Szybkie przejścia") : tr(L"Wyniki"); first = false; }
         add(std::move(row));
     }
 }
@@ -229,6 +276,12 @@ void Launcher::settingsJumpTo(SettingsHit hit) {
     desktop_settings_search_caret_ = 0;
     clearSecretInput();
     settings_state_.selectCategory(hit.category);
+    settings_state_.search_from_index = false;
+    if (!desktop_mode_ && hit.studio_tab && !gameOverlayOpen()) {
+        themeStudio(true);
+        if (themeStudioOpen() && theme_.current() != *hit.studio_tab) themeSetTab(static_cast<int>(*hit.studio_tab));
+        return;
+    }
     if (hit.id == Id::pc_platform) platforms_all_ = true; // A store in "Więcej platform": the fold opens on it.
     settings_motion_.valid = false;
     buildSettingsRows();

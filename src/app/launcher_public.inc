@@ -683,7 +683,7 @@
     void settingsAdjust(int amount);
     void settingsActivate();
     void settingsReorder(int amount);
-    // LB/RB, PgUp/PgDn: reorder a collection, or the focused sound source's volume (5% steps).
+    // LB/RB, PgUp/PgDn: jump between sections or page through long lists. Keep collection and volume shortcuts.
     void settingsShoulder(int amount);
     // Kinowy / Przegląd: the category tab strip over the library (LB/RB, PgUp/PgDn, click).
     bool libraryTabsShown() const;

@@ -796,6 +796,7 @@ private:
         settings_ui::Id id = settings_ui::Id::font;
         std::string key, plugin_setting;
         std::wstring title, description, where, value;
+        std::optional<theme_ui::Tab> studio_tab;
     };
     std::vector<SettingsHit> settings_hits_;
     std::wstring settings_search_query_;

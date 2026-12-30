@@ -124,7 +124,7 @@ void Launcher::animateWallpaperFocus(float dt, bool& needs_paint) {
         const auto pill = state.backFocused() ? layout.backButton() : layout.categoryRail(state.category);
         const float rail_focus = state.options || state.pageBackFocused() ? 0.0f : 1.0f;
         const float row = layout.rowOffset(state.row()), scroll = state.offset(), height = layout.rowHeight(state.row());
-        if (!motion.valid) {
+        if (!motion.valid || !settings_.screen_transitions) {
             motion.pill_top.snap(pill.top); motion.pill_bottom.snap(pill.bottom); motion.rail_focus.snap(rail_focus);
             motion.row.snap(row); motion.scroll.snap(scroll); motion.height.snap(height);
             motion.category = state.category;

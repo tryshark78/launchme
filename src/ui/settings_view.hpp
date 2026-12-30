@@ -521,6 +521,9 @@ struct PageFrame {
 struct State {
     int category = 0;
     bool station_page = false;
+    bool search_from_index = false;
+    int hover_category = -1;
+    bool hover_search = false;
     bool options = false;
     bool editing = false;
     int choice = 0;
@@ -670,7 +673,7 @@ struct Layout {
     static constexpr float button_height = 44, button_radius = 8, layout_height = 272;
     static constexpr float sources_height = 178, pads_height = 252, tile_gap = 16, pad_tile_width = 216, avatar_height = 330;
     float tall_height = layout_height;
-    bool import_help = false, wallpaper_list = false, station_page = false;
+    bool import_help = false, wallpaper_list = false, station_page = false, inline_search = false;
     static float tallHeight(Control control) {
         return control == Control::sources ? sources_height : control == Control::pads ? pads_height : control == Control::avatar ? avatar_height : layout_height;
     }
@@ -704,7 +707,7 @@ struct Layout {
     static constexpr float heading_cap_top = 90, described_top = 186, plain_top = 156, rail_top = plain_top;
     static constexpr float footer_logo = 36; // System's logo on the hints line.
     // Extra space above a row that starts a section; its heading is centred section_label above the row.
-    static constexpr float section_gap = 78, section_label = 34;
+    static constexpr float section_gap = 58, section_label = 26;
     // Without the rows: the Interfejs layout preview is its second row, under Gotowy wygląd (settings_rows_appearance.cpp).
     static Layout of(float width, float height, int category, bool plugin_list = false) {
         Layout result{width, height, settings_ui::described(category), plugin_list};
@@ -714,8 +717,9 @@ struct Layout {
     // The page currently shown by `state` (plugin list, compact DRM-free game list).
     static Layout of(float width, float height, const State& state) {
         auto result = of(width, height, state.category, state.pluginList());
-        result.station_page = state.station_page;
-        result.compact = state.at(Page::drm_games);
+        result.station_page = state.station_page || width < 1240.f;
+        result.inline_search = state.at(Page::settings_search);
+        result.compact = state.at(Page::drm_games) || result.inline_search;
         if (state.subpage()) { result.layout_index = -1; result.talls.clear(); }
         return result;
     }
@@ -726,7 +730,8 @@ struct Layout {
         result.import_help = state.row() >= 0 && state.row() < static_cast<int>(rows.size()) && rows[state.row()].id == Id::companion_import_folder;
         result.layout_index = -1;
         result.talls.clear();
-        for (int i = 0; i < static_cast<int>(rows.size()); ++i) {
+        const int count = static_cast<int>(rows.size());
+        for (int i = 0; i < count; ++i) {
             if (!result.compact) {
                 const float h = rowHeightOf(rows[i], state.options && state.row() == i);
                 if (h != row_height) result.talls.push_back({i, h});
@@ -740,12 +745,16 @@ struct Layout {
     float sectionOffset(int index) const {
         return static_cast<float>(std::upper_bound(sections.begin(), sections.end(), index) - sections.begin()) * section_gap;
     }
-    float rowStep() const { return compact ? compact_step : row_step; }
+    float rowStep() const { return inline_search ? 76.f : compact ? compact_step : sections.empty() ? row_step : row_height + 6.f; }
     static float middle(const Rect& r) { return (r.top + r.bottom) * 0.5f; }
-    float listTop() const { return described ? described_top : plain_top; }
+    float listTop() const { return inline_search ? 144.f : described ? described_top : plain_top; }
     float railRight() const { return std::clamp(width * 0.235f, 300.0f, 374.0f); }
     float contentLeft() const { return station_page ? std::max(64.f,(width-1096.f)/2) : railRight() + 56; }
     float contentRight() const { return station_page ? width-contentLeft() : width - 64; }
+    Rect searchButton() const {
+        const float right = contentRight();
+        return {right - std::clamp((right-contentLeft())*.29f, 64.f, 320.f), 79, right, 129};
+    }
     // The hints start 53 units above the bottom. Keep a small gap below the last visible row.
     float listBottom() const { return height - 72; }
     Rect rail(int index) const { return {56, rail_top + index * 74, railRight() - 22, rail_top + 64 + index * 74}; }
@@ -907,11 +916,22 @@ struct Layout {
         for (int i = 0; i < static_cast<int>(categories.size()); ++i) if (categoryRail(i).contains(x, y)) return i;
         return -1;
     }
+    // Hide cropped lines of a regular row at either edge of a settled TV list.
+    // Oversized cards keep their ordinary clip so they can be used on short screens.
+    bool visibleRow(const Rect& r) const {
+        if (r.bottom < listTop() || r.top >= listBottom()) return false;
+        if (sections.empty() || r.bottom-r.top > row_height+1) return true;
+        return r.top >= listTop() - .5f && r.bottom <= listBottom() + .5f;
+    }
     int hitRow(float x, float y, int count, float scroll) const {
         if (y < listTop() || y >= listBottom()) return -1;
         if (!sections.empty() || talls.size() > 1 || (talls.size() == 1 && talls.front().first != layout_index)) {
             // Headings or several tall rows between rows: a short list, found by its rectangles.
-            for (int i = 0; i < count; ++i) if (row(i, scroll).contains(x, y)) return i;
+            for (int i = 0; i < count; ++i) {
+                const auto r = row(i, scroll);
+                if (r.top > y) break;
+                if (r.contains(x, y) && visibleRow(r)) return i;
+            }
             return -1;
         }
         float local = y - listTop() + scroll;

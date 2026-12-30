@@ -249,12 +249,14 @@ void Launcher::inputHints(ViewContext& context) const {
         }
         if (settings_state_.editing && row && row->picker()) { add(HintButton::accept, tr(L"Wybierz")); add(HintButton::back, tr(L"Anuluj")); return; }
         if (editingSecret()) {
-            add(HintButton::accept, settings_secret_browse_ ? tr(L"Przeglądaj…") : settings_secret_cancel_ ? tr(L"Anuluj") : tr(L"Zapisz"));
+            add(HintButton::accept, settings_state_.at(settings_ui::Page::settings_search) ? tr(L"Szukaj") :
+                settings_secret_browse_ ? tr(L"Przeglądaj…") : settings_secret_cancel_ ? tr(L"Anuluj") : tr(L"Zapisz"));
             add(HintButton::back, tr(L"Anuluj"));
             if (pad) add(HintButton::search, tr(L"Klawiatura"));
             return;
         }
         if (!row) add(HintButton::accept, tr(L"Otwórz"));
+        else if (row->id == settings_ui::Id::settings_search) add(HintButton::accept, tr(L"Szukaj"));
         else if (row->control == settings_ui::Control::toggle) add(HintButton::accept, tr(L"Przełącz"));
         else if (row->control == settings_ui::Control::slider) add(HintButton::accept, settings_state_.editing ? tr(L"Gotowe") : tr(L"Zmień"));
         else if (row->control == settings_ui::Control::page || row->control == settings_ui::Control::count) add(HintButton::accept, tr(L"Otwórz"));
@@ -266,6 +268,9 @@ void Launcher::inputHints(ViewContext& context) const {
         if (row && row->control == settings_ui::Control::sources && !row->tiles.empty() &&
             row->tiles[std::clamp(settings_state_.tile, 0, static_cast<int>(row->tiles.size()) - 1)].level >= 0)
             add(HintButton::shoulders, tr(L"Głośność")); // The focused source's volume, LB/RB or PgUp/PgDn.
+        else if (row && !desktop_mode_ && !settings_state_.editing && !settings_state_.at(settings_ui::Page::settings_search) &&
+                 std::any_of(settings_rows_.begin()+1, settings_rows_.end(), [](const auto& item) { return !item.section.empty(); }))
+            add(HintButton::shoulders, tr(L"Sekcje"));
         if (!settings_state_.at(settings_ui::Page::settings_search)) hints.push_back({HintButton::menu, tr(L"Szukaj"), L"F3"});
         add(HintButton::back, tr(L"Wstecz"));
         return;

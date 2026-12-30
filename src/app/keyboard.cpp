@@ -38,6 +38,7 @@ void Launcher::openKeyboard() {
             const auto control = settings_rows_[settings_state_.row()].control;
             if (control != Control::secret && control != Control::text) return;
             settingsActivate(); // Starts editing the key or text.
+            if (keyboard_.open) return; // A search field can open it as part of activation.
         } else if (companionOpen()) companion_.chat.focus = companion_ui::focus_input; // Her chat's message field.
         else if (screen_ == ScreenMode::library) openLibrarySearch();
         else if (screen_ == ScreenMode::shelves || screen_ == ScreenMode::platform_games) openSearch();

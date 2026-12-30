@@ -149,10 +149,41 @@ void Renderer::drawSettings() {
         textLine(on ? tr(L"Włączone") : tr(L"Wyłączone"), label_right - 148, y, 148, body, palette::stateLabel(locked),
                  DWRITE_TEXT_ALIGNMENT_TRAILING);
     };
-    if (context_->ps_style && !state.options && !state.subpage() && !state.pageBackFocused()) {
+    const auto search = layout.searchButton();
+    const auto drawSearch = [&] {
+        if (state.at(Page::settings_search)) return;
+        const float y = middle(search);
+        fill(search, gray(1,state.hover_search?.18f:.085f), 25);
+        outline(search, gray(1,state.hover_search?.70f:.22f), 1, 25);
+        drawSearchGlyph(search.left+30, y-1, 9, gray(1,.94f), 2);
+        textLine(tr(L"Szukaj w ustawieniach"), search.left+54, y,
+                 search.right-search.left-68, body, gray(1,.93f));
+    };
+    const auto summary = [](int i) -> std::wstring {
+        using namespace settings_ui;
+        switch (static_cast<Category>(i)) {
+        case Category::appearance: return tr(L"Motywy, tapety i tryb TV");
+        case Category::library: return tr(L"Platformy, kolekcje i zapisy");
+        case Category::emulation: return tr(L"Foldery gier, konsole i emulatory");
+        case Category::media: return tr(L"Okładki, opisy, filmy i klucze API");
+        case Category::audio: return tr(L"Głośność, muzyka gier i pakiety dźwięków");
+        case Category::controllers: return tr(L"Pady, uruchamianie, nakładka i FPS");
+        case Category::plugins: return tr(L"Instalacja i konfiguracja wtyczek");
+        case Category::companion: return tr(L"Postać, model AI, głos i pamięć");
+        case Category::storage: return tr(L"Miejsce na dyskach, duplikaty i cache");
+        case Category::system: return tr(L"Aktualizacje, język i autostart");
+#ifdef _WIN32
+        case Category::integrations: return tr(L"Eden, DS4Windows, BetterJoy i Wallpaper Engine");
+#endif
+        default: break;
+        }
+        return tr(categories[i].description);
+    };
+    if (layout.station_page && !state.options && !state.subpage() && !state.pageBackFocused()) {
         const auto back=layout.backButton();
         drawBackArrow(box(back),gray(1,.86f),6);
-        textLine(tr(L"Ustawienia"),110,middle(back),viewport_.width-180,heading,gray(1,.95f));
+        textLine(tr(L"Ustawienia"),110,middle(back),search.left-120,heading,gray(1,.95f));
+        drawSearch();
         const auto& motion=context_->settings_motion;
         const float step=layout.stationCategory(1).top-layout.stationCategory(0).top;
         auto bounds=layout.stationCategory(state.category);
@@ -167,11 +198,15 @@ void Renderer::drawSettings() {
         }
         for(int i=0;i<static_cast<int>(categories.size());++i) {
             const auto r=layout.stationCategory(i);
+            if (state.hover_category==i && i!=state.category) fill(r,gray(1,.08f),4);
             const float y=middle(r);
             const auto ink=gray(1,state.category==i?1.f:.87f);
             line(r.left+15,r.bottom+1,r.right-15,r.bottom+1,gray(1,.068f),1);
             drawSettingsIcon(i,r.left+40,y,ink);
-            textLine(tr(categories[i].title),r.left+84,y,r.right-r.left-112,psfive_summary_font_.Get(),ink);
+            const float split = r.left + (r.right-r.left)*.44f;
+            textLine(tr(categories[i].title),r.left+84,y,split-r.left-96,psfive_summary_font_.Get(),ink);
+            textLine(summary(i),split,y,r.right-split-60,body,gray(1,state.category==i?.92f:.72f));
+            chevron(r.right-28,y,1,gray(1,state.category==i?.95f:.48f));
         }
         return;
     }
@@ -179,16 +214,16 @@ void Renderer::drawSettings() {
     const float edge = layout.railRight() + 8;
     const bool frosted = glass_level_ > 0.001f;
     brush(frosted ? D2D1::ColorF(0.073f, 0.078f, 0.088f, 0.4f) : D2D1::ColorF(0.065f, 0.07f, 0.08f, 1));
-    if (!context_->ps_style) target_->FillRectangle(D2D1::RectF(0, 0, edge, viewport_.height), solid_.Get());
+    if (!layout.station_page) target_->FillRectangle(D2D1::RectF(0, 0, edge, viewport_.height), solid_.Get());
     // The heading beside Back (a dot at the top, as on the other screens).
-    if (!context_->ps_style) textGroup(tr(L"Ustawienia"), {}, 108, Layout::heading_cap_top, layout.railRight() - 114, heading, gray(0.96f), body, gray(0.55f), 1, true);
+    if (!layout.station_page) textGroup(tr(L"Ustawienia"), {}, 108, Layout::heading_cap_top, layout.railRight() - 114, heading, gray(0.96f), body, gray(0.55f), 1, true);
     // Rail pill: solid white while the rail has focus, a faint fill while the rows do. It glides
     // between categories and down to Back (context_->settings_motion, src/app/focus_motion.cpp);
     // labels under it turn dark as it passes.
     const auto& motion = context_->settings_motion;
     const auto back = layout.backButton();
     const float solid = motion ? motion->rail_focus : (state.options || state.pageBackFocused()) ? 0.0f : 1.0f;
-    if (context_->ps_style) {
+    if (layout.station_page) {
         if(!state.subpage()) drawBackArrow(box(back),gray(1,.9f),6);
     } else {
         const auto pill_target = state.backFocused() ? back : layout.categoryRail(state.category);
@@ -224,34 +259,43 @@ void Renderer::drawSettings() {
 
     }
     // Heading with its description directly beneath (one line); Layout::listTop() leaves the same gap below either.
-    float heading_left = left;
+    float heading_left = std::max(left, back.right + 18);
     if (state.subpage()) {
         const auto back_button = layout.pageBack();
         const auto ink = drawButton(box(back_button), state.pageBackFocused() ? 1.0f : 0.0f, 1, false);
         drawBackArrow(box(back_button), ink, 6.0f);
         heading_left = back_button.right + 16;
     }
-    textGroup(context_->settings_title.empty() ? tr(categories[state.category].title) : context_->settings_title,
-              context_->settings_title.empty() ? std::wstring(tr(categories[state.category].description)) :
-                                                 (context_->settings_parent.empty() ? std::wstring(tr(categories[state.category].title)) : context_->settings_parent),
-              heading_left, Layout::heading_cap_top,
-              right - heading_left, heading, gray(0.96f), body, gray(0.55f), 1, true, heading_group_gap);
+    drawSearch();
+    const float heading_right = state.at(Page::settings_search) ? right : search.left - 24;
+    const auto title = context_->settings_title.empty() ? std::wstring(tr(categories[state.category].title)) : context_->settings_title;
+    const auto parent = context_->settings_parent.empty() ? std::wstring(tr(categories[state.category].title)) : context_->settings_parent;
+    textGroup(title, context_->settings_title.empty() ? summary(state.category) :
+              state.at(Page::settings_search) ? std::wstring{} : parent, heading_left, Layout::heading_cap_top,
+              heading_right - heading_left, heading, gray(0.96f), body, gray(0.72f), 1, true, heading_group_gap);
     target_->PushAxisAlignedClip(D2D1::RectF(left - 3, list_top - 2, right + 3, list_bottom), D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
     // The list scrolls and the row highlight moves smoothly (settings_motion); hit tests use the targets.
     const bool row_motion = motion && motion->rows;
     const float scroll = row_motion ? motion->scroll : state.offset();
+    const auto visible = [&](const Rect& r) {
+        return std::abs(scroll-state.offset()) > .5f
+            ? r.bottom >= list_top && r.top < list_bottom : layout.visibleRow(r);
+    };
     if (state.pluginList())
         textLine(tr(L"Dostępne pluginy"), left + 4, list_top + Layout::row_step + 46 - scroll,
                  right - left, friend_section_font_.Get(), gray(0.58f));
     for (const int i : layout.sections) {
-        const float y = layout.row(i, scroll).top - Layout::section_label;
-        if (y > list_top - 20 && y < list_bottom + 20)
-            textLine(rows[i].section, left + 4, y, right - left, friend_section_font_.Get(), gray(0.58f));
+        const auto r = layout.row(i, scroll);
+        const float y = r.top - Layout::section_label;
+        if (y >= list_top + 10 && visible(r))
+            textLine(rows[i].section, left + 6, y, right - left - 12, friend_section_font_.Get(), gray(0.84f));
     }
-    for (int i = 0; i < static_cast<int>(rows.size()); ++i) {
+    const int end_row = static_cast<int>(rows.size());
+    for (int i = 0; i < end_row; ++i) {
         auto r = layout.row(i, scroll);
         if (tiled(rows[i].control)) continue; // Its tiles are the cards.
-        if (r.bottom < list_top || r.top >= list_bottom) continue;
+        if (!visible(r)) continue;
+        if (context_->settings_hover_row == i && i!=state.row()) fill(r,gray(1,.06f),5);
         // An open accordion section's rows sit inset under its heading, joined by a thin line.
         if (rows[i].indent > 0) {
             fill({r.left + 14, r.top - (layout.rowStep() - (layout.compact ? Layout::compact_height : Layout::row_height)), r.left + 17, r.bottom},
@@ -292,15 +336,32 @@ void Renderer::drawSettings() {
             outline(highlight, uiAccent(charge), 1.0f + 2.0f * charge, 16);
             fill({highlight.left + 16, highlight.bottom - 5, highlight.left + 16 + (highlight.right - highlight.left - 32) * charge, highlight.bottom - 2},
                  accent, 1.5f);
-        } else if (state.editing && !Layout::hasDangerBadge(rows[state.row()])) outline(highlight, accent, 1.5f, 16);
+        } else if (state.editing && !layout.inline_search && !Layout::hasDangerBadge(rows[state.row()])) outline(highlight, accent, 1.5f, 16);
     }
-    for (int i = 0; i < static_cast<int>(rows.size()); ++i) {
+    for (int i = 0; i < end_row; ++i) {
         const auto& item = rows[i];
         const auto r = layout.row(i, scroll);
-        if (r.bottom < list_top || r.top >= list_bottom) continue;
+        if (!visible(r)) continue;
         const float y = Layout::middle(r);
         const bool selected = state.options && state.row() == i;
         const bool hovered = context_->settings_hover_row == i;
+        if (item.id == Id::settings_search) {
+            drawSearchGlyph(r.left+36, y-1, 11, gray(.95f), 2);
+            const float x = r.left+72, w = r.right-x-32;
+            if (state.editing && selected) {
+                const float h = typeMetrics(category_font_.Get()).line;
+                fieldText(context_->settings_text, context_->settings_text_caret, std::fmod(elapsed_,1.f)<.6f,
+                          x,y-h*.5f,w,h,category_font_.Get(),gray(.98f));
+            } else textLine(item.value.empty() ? item.title : item.value, x,y,w,category_font_.Get(),gray(.94f));
+            continue;
+        }
+        if (item.id == Id::settings_hit) {
+            const float value_width = item.value.empty() ? 0.f : std::min(230.f,(r.right-r.left)*.26f);
+            textGroup(item.title,item.description,r.left+24,y,r.right-r.left-96-value_width,category_font_.Get(),gray(.98f),body,gray(.75f),1);
+            if (value_width>0) textLine(item.value,r.right-62-value_width,y,value_width,body,gray(.88f),DWRITE_TEXT_ALIGNMENT_TRAILING);
+            if (!item.locked) chevron(r.right-30,y,1,gray(.88f));
+            continue;
+        }
         const bool badge_focused = selected && state.editing && Layout::hasDangerBadge(item);
         const bool control_focus = selected && !badge_focused && (state.editing || item.control == Control::action);
         float text_left = r.left + 24 + 36.0f * static_cast<float>(item.indent);
@@ -350,7 +411,7 @@ void Renderer::drawSettings() {
         const float badge_room = (item.badge.empty() || item.badge_danger) ? 0.0f : Layout::badge_space;
         textGroup(item.title, dense ? item.detail : item.description, text_left, y - (item.tags.empty() ? 0 : 12),
                   controls_left - (stepped_size ? 72 : 24) - badge_room - text_left, category_font_.Get(), gray(item.locked || item.faded ? 0.56f : 0.93f), body,
-                  gray(dense ? 0.46f : 0.52f), description_lines);
+                  gray(dense ? 0.62f : 0.71f), description_lines);
         // The badge: the game's own value (resettable with pad X / Delete), or the trailing red trash button.
         if (!item.badge.empty()) {
             const auto b = layout.badge(i, scroll, item);
@@ -588,7 +649,8 @@ void Renderer::drawSettings() {
     }
     if (rows.empty()) return;
     // Modal panels: 28 px padding, the title's capitals start at the padding line.
-    if (state.editing && (rows[state.row()].control == Control::secret || rows[state.row()].control == Control::text)) {
+    if (state.editing && rows[state.row()].id != Id::settings_search &&
+        (rows[state.row()].control == Control::secret || rows[state.row()].control == Control::text)) {
         const auto& item = rows[state.row()];
         const auto panel = layout.secretPanel();
         const float ease = modalEntrance(14, 0.16f);

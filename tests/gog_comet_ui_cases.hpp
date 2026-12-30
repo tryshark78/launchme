@@ -135,7 +135,7 @@ int LauncherUiTest::gogComet(HWND window) {
         if (!app.settings_.gog_overlay || !app.gog_overlay_busy_) return 21121;
         if (!pump([&] { return !app.gog_overlay_busy_; }) || downloads != 1 || !app.gogOverlayReady()) return 21122;
         rows.clear(); app.gogOverlayRow(rows);
-        if (rows[0].locked || !rows[0].checked || rows[0].description.find(tr(L"Pobrana. W grze Shift+Tab otwiera nakładkę GOG, a nakładkę Launchme przycisk Guide.")) == std::wstring::npos) return 21123;
+        if (rows[0].locked || !rows[0].checked || rows[0].description.find(tr(L"Pobrana. W grze Shift+Tab otwiera nakładkę GOG, a nakładkę GAME STATION przycisk Guide.")) == std::wstring::npos) return 21123;
         // The game's session (comet's log, reader thread): GalaxyOverlay.exe for its process and product.
         app.gog_state_.state = gog::State::connected; app.gog_state_.account = "1"; // Signed out above.
         auto fourth = std::make_shared<FakeComet>(); gog->next = fourth;

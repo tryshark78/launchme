@@ -144,10 +144,12 @@ int main() {
         State page; page.category = static_cast<int>(Category::appearance);
         const auto sectioned = Layout::of(1600, 900, page, rows);
         if (sectioned.layout_index != 0 || sectioned.sections != std::vector<int>{0, 3, 8}) return 25;
-        const auto plain = Layout::of(1600, 900, page);
-        if (sectioned.rowOffset(0) != Layout::section_gap || sectioned.rowOffset(2) != plain.rowOffset(2) + Layout::section_gap ||
-            sectioned.rowOffset(3) != plain.rowOffset(3) + 2 * Layout::section_gap ||
-            sectioned.rowOffset(11) != plain.rowOffset(11) + 3 * Layout::section_gap) return 26;
+        const auto withoutHeadings = [&](int row) {
+            return row * sectioned.rowStep() + Layout::layout_height - Layout::row_height;
+        };
+        if (sectioned.rowOffset(0) != Layout::section_gap || sectioned.rowOffset(2) != withoutHeadings(2) + Layout::section_gap ||
+            sectioned.rowOffset(3) != withoutHeadings(3) + 2 * Layout::section_gap ||
+            sectioned.rowOffset(11) != withoutHeadings(11) + 3 * Layout::section_gap) return 26;
         const auto third = sectioned.row(3, 0);
         if (sectioned.hitRow(third.left + 10, third.top - Layout::section_label, 12, 0) != -1) return 27; // The heading.
         for (int i = 0; i < 12; ++i) {

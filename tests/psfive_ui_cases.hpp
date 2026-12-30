@@ -52,6 +52,7 @@ int LauncherUiTest::psfive(HWND window) {
         for (uint32_t j = 0; j < 18; ++j) extra.app_ids.push_back(4900 + j);
         library->collections.push_back(std::move(extra));
     }
+    if (GetEnvironmentVariableW(L"LAUNCHME_TEST_STORE_TILE", nullptr, 0)) i18n::setLanguage(i18n::Language::ru);
     app.onLibrary(std::move(library));
     app.showCategory(0);
     if (!app.psfiveActive() || app.category_ != 0 || app.psfiveAllTile()) return 4901;
@@ -177,7 +178,23 @@ int LauncherUiTest::psfive(HWND window) {
         app.settingsClick((row.left+row.right)/2,(row.top+row.bottom)/2);
         if (!app.settings_state_.options || app.settings_state_.category!=1) return 4997;
         settle();
-        return capture(L"station-options.png") ? 0 : 4998;
+        if (!capture(L"station-options.png")) return 4998;
+        // A desktop rescan builds a different Recent row. Entering TV must restore
+        // both PSfive tiles without requiring another scan or duplicating them.
+        app.settings_.tour_done = true;
+        for (bool empty : {false,true}) {
+            app.setDesktopMode(true);
+            if (empty) app.onLibrary(std::make_unique<LibraryMessage>());
+            app.buildShelves();
+            for (const auto& game : app.categories_.front().games)
+                if (game.kind == GameKind::shop || game.kind == GameKind::explore) return 5098;
+            app.setDesktopMode(false);
+            if (!app.psfiveActive() || app.cards_.size()<2 || app.cards_[0].game.kind!=GameKind::shop ||
+                app.cards_[1].game.kind!=GameKind::explore) return 5099;
+            for (size_t i=2; i<app.cards_.size(); ++i)
+                if (app.cards_[i].game.kind==GameKind::shop || app.cards_[i].game.kind==GameKind::explore) return 5100;
+        }
+        return 0;
     }
     // Twelve games (the ten played, latest first, then two installed ones never played), the library, and Muzyka.
     if (app.cards_.size() != layout::row_games + 2 || app.cards_[layout::row_games].game.kind != GameKind::all ||

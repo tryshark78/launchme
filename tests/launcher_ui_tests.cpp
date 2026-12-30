@@ -113,6 +113,7 @@ public:
     static int pluginLibrarySupplements(HWND window);
     static int settingsDesign(HWND window);
     static int settingsDevices(HWND window);
+    static int tvSettings(HWND window);
     static int pcSettings(HWND window);
     static int pcRefresh(HWND window);
     static int gogComet(HWND window);
@@ -1771,6 +1772,7 @@ public:
 #include "tv_shots_ui_cases.hpp"
 #include "details_media_ui_cases.hpp"
 #include "psfive_ui_cases.hpp"
+#include "tv_settings_ui_cases.hpp"
 #include "snitch_ui_cases.hpp"
 #include "retro_wee_ui_cases.hpp"
 #include "glance_ui_cases.hpp"
@@ -3075,6 +3077,14 @@ int main(int argc, char** argv) {
         CoUninitialize();
         if (code) std::cerr << "snitch home layout regression: " << code << '\n';
         else std::cout << "snitch: recent row, library, dock, pointer, settings and empty state passed\n";
+        return code;
+    }
+    if (argc == 2 && std::string_view(argv[1]) == "--tv-settings") {
+        std::filesystem::create_directories(root);
+        const auto code = window ? LauncherUiTest::tvSettings(window) : 99;
+        if (window) DestroyWindow(window);
+        CoUninitialize();
+        if (code) std::cerr << "TV settings failed at checkpoint " << code << '\n';
         return code;
     }
     if (argc == 2 && std::string_view(argv[1]) == "--psfive") {

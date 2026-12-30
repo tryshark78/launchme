@@ -310,6 +310,11 @@ void Launcher::back(bool escape) {
             desktopSettingsSearchClear(true);
             return;
         }
+        if (settings_state_.at(settings_ui::Page::settings_search)) {
+            clearSecretInput();
+            closeSettingsPage();
+            return;
+        }
         if (const auto platform = settings_state_.platform()) {
             // A sign-in in progress ends with its page; while editing, Back ends the edit first.
             const bool editing = settings_state_.editing;

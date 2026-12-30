@@ -238,7 +238,7 @@ void Launcher::settingsAppearanceRows() {
 #endif
         // The wallpaper (src/app/wallpaper.cpp): which one, and where it shows.
         if (!desktop_mode_) section(tr(L"Tapeta"));
-        if (!desktop_mode_) add({Id::wallpaper_pick, Control::action, tr(L"Tapeta"), wallpaperDescription(), wallpaperLabel()});
+        if (!desktop_mode_) add({Id::wallpaper_pick, Control::action, tr(L"Wybierz tapetę"), wallpaperDescription(), wallpaperLabel()});
         if (!desktop_mode_ && settings_.wallpaper != AppSettings::WallpaperKind::none) {
             add({Id::wallpaper_clear, Control::action, tr(L"Bez tapety"),
                 tr(L"Wraca animowane tło launchera z kropkami krążącymi po liniach."), tr(L"Usuń")});
